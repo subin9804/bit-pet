@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import '../../../core/api/api_response.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -98,10 +99,21 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   /// 이메일 폼을 펼쳤는지. 소셜 버튼이 없으면 접어 둘 이유가 없다.
   bool _emailOpen = !kSocialLoginEnabled;
 
+  /// 아래 푸터에 찍는 앱 버전. 못 읽으면 빈칸 — 손으로 적어 두면 출시 때마다 어긋난다.
+  String _version = '';
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    _loadVersion();
+  }
+
+  Future<void> _loadVersion() async {
+    try {
+      final info = await PackageInfo.fromPlatform();
+      if (mounted) setState(() => _version = 'v${info.version}');
+    } catch (_) {}
   }
 
   /// 키보드가 올라오는 동안 프레임마다 불린다 — 화면이 줄어든 뒤에 카드를 맞춘다.
@@ -249,6 +261,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
                       // ── 소셜 로그인 ─────────────────────────────────
                       if (kSocialLoginEnabled) ...[
+                        // 버튼이 '시작하기'뿐이라 가입인지 로그인인지 안 읽힌다 — 둘 다
+                        // 이 버튼으로 된다는 걸 먼저 말해 준다. 아래 '회원가입'은 이메일 전용이다.
+                        Text('처음이면 가입, 이미 계정이 있으면 로그인돼요',
+                            textAlign: TextAlign.center,
+                            style: AppTextStyles.caption),
+                        const SizedBox(height: AppSpacing.md),
+
                         // Apple 은 iOS 에서만. 다른 소셜 로그인이 있으면 Apple 도 같은 무게로
                         // 있어야 심사를 통과한다(가이드라인 4.8) — 그래서 맨 위에 둔다.
                         // 문구는 Apple 이 허용한 표현('Apple로 계속하기') 그대로
@@ -374,7 +393,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                               tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                             ),
                             child: Text(
-                              '회원가입',
+                              '이메일로 회원가입',
                               style: AppTextStyles.caption.copyWith(
                                 color: AppColors.brandAction,
                                 fontWeight: FontWeight.w700,
@@ -388,7 +407,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
                       const Spacer(flex: 2),
 
                       // ── 버전 푸터 ───────────────────────────────────
-                      Text('tailog v0.2', style: AppTextStyles.label),
+                      Text('tailog $_version', style: AppTextStyles.label),
 
                       const SizedBox(height: AppSpacing.lg),
                     ],

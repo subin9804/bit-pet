@@ -128,9 +128,16 @@ class _AgreementScreenState extends ConsumerState<AgreementScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 const SizedBox(height: AppSpacing.x40),
-                Text('약관에 동의해 주세요', style: AppTextStyles.display),
+                // 생년월일을 묻는 건 소셜로 막 가입한 계정뿐이다 (약관 개정 재동의는 안 묻는다).
+                // 그때는 '가입 중'이라는 걸 알려 준다 — 로그인을 눌렀는데 약관이 뜨면
+                // 뭔가 잘못된 줄 안다.
+                Text(_askAge ? '처음 오셨네요!' : '약관에 동의해 주세요',
+                    style: AppTextStyles.display),
                 const SizedBox(height: AppSpacing.sm),
-                Text('필수 항목에 모두 동의하면 tailog 를 시작할 수 있어요.',
+                Text(
+                    _askAge
+                        ? '생년월일 확인과 약관 동의만 하면 가입이 끝나요.'
+                        : '필수 항목에 모두 동의하면 tailog 를 시작할 수 있어요.',
                     style: AppTextStyles.caption),
                 const SizedBox(height: AppSpacing.xxl),
                 if (_askAge) ...[
@@ -218,7 +225,7 @@ class _AgreementScreenState extends ConsumerState<AgreementScreen> {
                 ),
                 const Spacer(),
                 AppActionButton(
-                  '동의하고 시작하기',
+                  _askAge ? '동의하고 가입하기' : '동의하고 시작하기',
                   onPressed: _required && !_saving ? _accept : null,
                   loading: _saving,
                 ),
