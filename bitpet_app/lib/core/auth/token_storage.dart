@@ -42,11 +42,25 @@ class TokenStorage {
     }
   }
 
-  Future<String?> getAccessToken() async =>
-      _memAccessToken ?? await _storage.read(key: _kAccessToken);
+  Future<String?> getAccessToken() async => _memAccessToken ?? await _read(_kAccessToken);
 
-  Future<String?> getRefreshToken() async =>
-      _memRefreshToken ?? await _storage.read(key: _kRefreshToken);
+  Future<String?> getRefreshToken() async => _memRefreshToken ?? await _read(_kRefreshToken);
+
+  /// 기기 이전·백업 복원으로 저장 파일만 오고 복호화 키(Keystore)는 안 따라오면 read 가
+  /// 예외를 던진다. 그대로 두면 앱이 첫 화면에서 멈춘다 — 못 읽는 토큰은 버리고 로그아웃 상태로 연다.
+  Future<String?> _read(String key) async {
+    try {
+      return await _storage.read(key: key);
+    } catch (_) {
+      try {
+        await Future.wait([
+          _storage.delete(key: _kAccessToken),
+          _storage.delete(key: _kRefreshToken),
+        ]);
+      } catch (_) {}
+      return null;
+    }
+  }
 
   Future<void> clearTokens() async {
     _memAccessToken = null;
@@ -79,5 +93,5 @@ class TokenStorage {
 
   Future<bool> get hasToken async =>
       _memAccessToken != null ||
-      await _storage.read(key: _kAccessToken) != null;
+      await _read(_kAccessToken) != null;
 }
