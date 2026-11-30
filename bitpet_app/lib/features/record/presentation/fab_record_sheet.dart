@@ -1850,20 +1850,6 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
                       onSubmitted: (_) => _searchPartnerBySerial(selectedSpeciesName),
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  // QR 버튼 (준비 중)
-                  Tooltip(
-                    message: '준비 중',
-                    child: Container(
-                      width: 44, height: 44,
-                      decoration: BoxDecoration(
-                        color: AppColors.line,
-                        borderRadius: AppRadius.brMd,
-                      ),
-                      child: const Icon(Icons.qr_code_scanner,
-                          size: 20, color: AppColors.ink3),
-                    ),
-                  ),
                 ],
               ),
               const SizedBox(height: 8),

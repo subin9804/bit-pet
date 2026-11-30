@@ -1671,20 +1671,6 @@ class _MatingPartnerFieldState extends ConsumerState<_MatingPartnerField> {
                   onSubmitted: (_) => _search(speciesName),
                 ),
               ),
-              const SizedBox(width: 8),
-              // QR 버튼 (준비 중) — FAB 와 같은 자리
-              Tooltip(
-                message: '준비 중',
-                child: Container(
-                  width: 44, height: 44,
-                  decoration: BoxDecoration(
-                    color: AppColors.line,
-                    borderRadius: AppRadius.brMd,
-                  ),
-                  child: const Icon(Icons.qr_code_scanner,
-                      size: 20, color: AppColors.ink3),
-                ),
-              ),
             ],
           ),
           const SizedBox(height: 8),
