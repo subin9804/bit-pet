@@ -29,19 +29,19 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
 
   static const _slides = <_Slide>[
     _Slide(
-      icon: Icons.menu_book_outlined,
+      image: 'assets/intro/intro_records.png',
       title: '개체마다 기록이 쌓여요',
       body: '급여·체중·탈피를 개체별로 모읍니다.\n'
           '흩어진 메모 대신 한 줄로 이어진 이력이 남아요.',
     ),
     _Slide(
-      icon: Icons.task_alt,
+      image: 'assets/intro/intro_today.png',
       title: '오늘 챙길 것만 보여줘요',
       body: '홈에 오늘의 루틴만 올라옵니다.\n'
           '한 번 누르면 완료 기록까지 같이 남아요.',
     ),
     _Slide(
-      icon: Icons.nfc,
+      image: 'assets/intro/intro_nfc.png',
       title: '이름표를 찍으면 바로 열려요',
       body: '사육장에 붙인 tailog 이름표를 폰에 대면\n'
           '그 개체의 화면이 바로 열립니다.',
@@ -127,11 +127,14 @@ class _IntroScreenState extends ConsumerState<IntroScreen> {
 }
 
 class _Slide {
-  final IconData icon;
+  /// 실제 앱 화면을 폰 틀에 넣은 목업. 원본은 가짜 데이터를 꽉 채운
+  /// `test_screenshots/intro_sources_shot_test.dart` 캡처이고,
+  /// 틀·그림자·아래쪽 흐림까지 구워 둔 투명 PNG 다 (2026-12-01).
+  final String image;
   final String title;
   final String body;
 
-  const _Slide({required this.icon, required this.title, required this.body});
+  const _Slide({required this.image, required this.title, required this.body});
 }
 
 class _SlideView extends StatelessWidget {
@@ -146,18 +149,21 @@ class _SlideView extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          // 장식이라 [AppColors.brandIllust] 를 쓴다 (대비 2.76 — 글씨·의미
-          // 전달 아이콘에는 쓸 수 없는 색이다). 뜻은 아래 제목이 전달한다.
-          Container(
-            width: 132,
-            height: 132,
-            decoration: const BoxDecoration(
-              color: AppColors.brandTintSoft,
-              shape: BoxShape.circle,
+          // 목업은 남는 높이만큼만 쓴다 — 작은 폰에서 제목·본문을 밀어내지 않게
+          // Flexible 로 줄어들고, 큰 폰에서는 420 에서 멈춘다.
+          // 뜻은 아래 제목이 전달하므로 스크린리더에는 숨긴다.
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxHeight: 420),
+              child: Image.asset(
+                slide.image,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.medium,
+                excludeFromSemantics: true,
+              ),
             ),
-            child: Icon(slide.icon, size: 56, color: AppColors.brandIllust),
           ),
-          const SizedBox(height: AppSpacing.x32),
+          const SizedBox(height: AppSpacing.xl),
           Text(slide.title,
               style: AppTextStyles.screenTitle, textAlign: TextAlign.center),
           const SizedBox(height: AppSpacing.md),
