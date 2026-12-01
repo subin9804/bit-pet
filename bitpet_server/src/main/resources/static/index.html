@@ -3,14 +3,44 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1">
-  <title>테일로그 · 반려동물 사육 기록</title>
-  <meta name="description" content="급여·체중·청소·메모를 한 번에. 케어 루틴 알림과 개체별 기록 관리까지, 파충류·양서류·소동물 사육 기록 앱 테일로그.">
+  <title>테일로그(tailog) · 파충류·양서류·소동물 사육 기록 앱</title>
+  <meta name="description" content="도마뱀·게코·뱀·거북 사육일지 앱 테일로그. 급여·체중·청소·메모를 몇 번의 탭으로 기록하고, 케어 루틴 알림과 개체별 체중 그래프·번식 기록까지. 여러 마리도 무료로 관리하세요.">
+  <meta name="keywords" content="테일로그, tailog, 파충류 사육일지, 도마뱀 사육 기록, 레오파드 게코, 크레스티드 게코, 볼파이톤, 파충류 앱, 사육 기록 앱, 체중 기록">
+  <link rel="canonical" href="https://tailog.me/">
+  <meta name="robots" content="index,follow">
+  <!-- 공유 미리보기 (카카오톡·인스타·X 등) — 이미지는 1200×630 -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="테일로그">
+  <meta property="og:locale" content="ko_KR">
   <meta property="og:title" content="테일로그 — 매일의 돌봄을 가볍게 기록해요">
-  <meta property="og:description" content="쉽고 편한 기록 · 케어 루틴 알림 · 개체별 기록 관리">
-  <meta property="og:image" content="https://tailog.me/brand/icon-512.png">
+  <meta property="og:description" content="파충류·양서류·소동물 사육 기록 앱. 쉽고 편한 기록 · 케어 루틴 알림 · 개체별 기록 관리">
+  <meta property="og:image" content="https://tailog.me/brand/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
   <meta property="og:url" content="https://tailog.me/">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="테일로그 — 매일의 돌봄을 가볍게 기록해요">
+  <meta name="twitter:description" content="파충류·양서류·소동물 사육 기록 앱. 쉽고 편한 기록 · 케어 루틴 알림 · 개체별 기록 관리">
+  <meta name="twitter:image" content="https://tailog.me/brand/og-image.png">
   <meta name="theme-color" content="#F4F6F5">
   <link rel="icon" href="/brand/favicon.png">
+  <link rel="apple-touch-icon" href="/brand/icon-512.png">
+  <!-- 검색엔진용 앱 정보 (구글 리치 결과). 스토어 링크가 생기면 installUrl 을 채울 것 -->
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "MobileApplication",
+    "name": "테일로그",
+    "alternateName": "tailog",
+    "url": "https://tailog.me/",
+    "image": "https://tailog.me/brand/icon-512.png",
+    "description": "파충류·양서류·소동물 사육 기록 앱. 급여·체중·청소·메모 기록, 케어 루틴 알림, 개체별 체중 그래프와 번식 기록.",
+    "applicationCategory": "LifestyleApplication",
+    "operatingSystem": "Android, iOS",
+    "inLanguage": "ko",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "KRW" }
+  }
+  </script>
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
   <!--
     tailog.me 홈 (2026-10-28) — 지금은 앱 설치 유도 페이지.
@@ -67,7 +97,7 @@
 
     /* ── 히어로 ─────────────────────────────── */
     .hero { padding:56px 0 72px; }
-    .hero .wrap { display:grid; grid-template-columns:1.1fr .9fr; gap:48px; align-items:center; }
+    .hero .wrap { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
     .eyebrow { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
                background:var(--brand100); color:var(--brand800); font-size:13px; font-weight:700; }
     .eyebrow::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--brand500); }
@@ -99,46 +129,23 @@
     .qr-box { display:flex; flex-direction:column; align-items:center; }
     @media (hover:none) and (pointer:coarse) { .qr-box { display:none; } } /* 폰에선 QR 대신 버튼만 */
 
-    /* ── 폰 목업 (앱 홈을 흉내낸 그림 — 실제 화면 아님) ── */
-    .phone-stage { position:relative; display:flex; justify-content:center; }
-    .phone-stage::before { content:""; position:absolute; inset:8% 4% 2%; border-radius:48px;
+    /* ── 폰 목업 — 실제 앱 홈 스크린샷 (2026-12-01, brand/screen-home.png)
+       원본: bitpet_app/test_screenshots/home_landing_shot_test.dart → out/home_landing.png 를 600px 폭으로 줄인 것.
+       앱 화면이 바뀌면 다시 뽑아 교체할 것. ── */
+    .phone-stage { position:relative; display:flex; justify-content:flex-start; }
+    .phone-wrap { position:relative; }
+    .screen-shot { display:block; width:100%; height:auto; border-radius:36px; background:var(--canvas); }
+    .phone-wrap::before { content:""; position:absolute; inset:8% 4% 2%; border-radius:48px;
              background:radial-gradient(60% 60% at 50% 40%, var(--brand200), transparent 70%); opacity:.7; }
     .phone { position:relative; width:300px; border-radius:44px; background:#0F1512; padding:10px;
              box-shadow:var(--shadow2); }
-    .screen { border-radius:36px; background:var(--canvas); overflow:hidden; padding:18px 14px 20px; min-height:560px; }
-    .notch { width:96px; height:24px; background:#0F1512; border-radius:0 0 14px 14px; margin:-18px auto 12px; }
-    .s-head { display:flex; justify-content:space-between; align-items:flex-end; padding:0 4px 12px; }
-    .s-head small { color:var(--ink3); font-size:11px; display:block; }
-    .s-head b { font-size:19px; letter-spacing:-.03em; }
-    .s-bell { width:30px; height:30px; border-radius:50%; background:var(--bg); display:grid; place-items:center; box-shadow:var(--shadow1); position:relative; }
-    .s-bell::after { content:""; position:absolute; top:6px; right:7px; width:6px; height:6px; border-radius:50%; background:#C0392B; }
-    .s-bell svg { width:16px; height:16px; }
-    .s-card { background:var(--bg); border-radius:var(--r-lg); padding:12px; box-shadow:var(--shadow1); margin-bottom:10px; }
-    .s-title { font-size:12px; font-weight:700; color:var(--ink2); margin:0 0 8px; display:flex; justify-content:space-between; }
-    .s-title span { color:var(--brand700); }
-    .routine { display:flex; align-items:center; gap:10px; padding:8px 0; }
-    .routine + .routine { border-top:1px solid var(--bgAlt); }
     .r-ic { width:34px; height:34px; border-radius:10px; display:grid; place-items:center; flex:none; }
     .r-ic svg { width:18px; height:18px; }
-    .r-body { flex:1; min-width:0; }
-    .r-body b { display:block; font-size:13px; }
-    .r-body small { display:block; font-size:11px; color:var(--ink3); }
-    .r-check { width:22px; height:22px; border-radius:50%; border:2px solid var(--line); flex:none; }
-    .r-check.on { border-color:var(--brand700); background:var(--brand700) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 12.5l4.5 4.5L19 7.5'/%3E%3C/svg%3E") center/14px no-repeat; }
-    .pets { display:flex; gap:8px; }
-    .pet { flex:1; text-align:center; }
-    .pet i { display:block; width:46px; height:46px; margin:0 auto 4px; border-radius:50%; }
-    .pet b { font-size:11px; display:block; }
-    .pet small { font-size:10px; color:var(--ink3); }
-    .spark { display:flex; align-items:flex-end; gap:5px; height:56px; padding-top:4px; }
-    .spark i { flex:1; border-radius:4px 4px 2px 2px; background:var(--brand200); }
-    .spark i:last-child { background:var(--brand600); }
-    .weight { display:flex; justify-content:space-between; align-items:baseline; margin-bottom:6px; }
-    .weight b { font-size:20px; letter-spacing:-.02em; font-variant-numeric:tabular-nums; }
-    .weight small { font-size:11px; color:var(--brand700); font-weight:700; }
-    /* z-index: 뒤에 오는 .phone(relative)이 위에 그려져 토스트를 덮던 문제 (2026-11-05) */
-    .toast { position:absolute; z-index:2; left:-36px; top:120px; max-width:280px; background:var(--bg); border-radius:var(--r-lg);
-             box-shadow:var(--shadow2); padding:10px 14px 10px 10px; display:flex; gap:10px; align-items:center;
+    /* z-index: 뒤에 오는 .phone(relative)이 위에 그려져 토스트를 덮던 문제 (2026-11-05)
+       위치: 폰 화면을 가리지 않게 폰 **오른쪽 바깥**에 둔다 (2026-12-01). 데스크톱에선 폰을 칸 왼쪽에 붙여
+       오른쪽 여백을 확보하고, 여백이 모자란 폭(아래 미디어 쿼리)에선 숨긴다. */
+    .toast { position:absolute; z-index:2; left:calc(100% + 14px); top:88px; width:170px; background:var(--bg); border-radius:var(--r-lg);
+             box-shadow:var(--shadow2); padding:10px 12px 10px 10px; display:flex; gap:10px; align-items:center;
              animation:float 5s ease-in-out infinite; }
     .toast .r-ic { width:32px; height:32px; }
     .toast b { display:block; font-size:12.5px; }
@@ -229,13 +236,13 @@
       .features, .flow, .soon { grid-template-columns:1fr; }
       .cta-box { grid-template-columns:1fr; padding:36px 24px; text-align:center; }
       .cta .stores { justify-content:center; }
-      .toast { left:-12px; }
+      .phone-stage { justify-content:center; }
     }
+    /* 토스트를 폰 옆에 둘 자리가 모자란 폭 — 가리느니 숨긴다 */
+    @media (min-width:921px) and (max-width:1040px), (max-width:720px) { .toast { display:none; } }
     @media (max-width:480px) {
       section { padding:56px 0; }
       .phone { width:272px; }
-      .screen { min-height:520px; }
-      .toast { display:none; }
       .story-card { padding:36px 20px; border-radius:24px; }
       .story-body p { font-size:16px; }
       .story-body .intro, .story-body .story-quote { font-size:17px; }
@@ -290,55 +297,18 @@
         </div>
       </div>
 
-      <!-- 폰 목업 — 앱 홈을 흉내낸 그림 -->
-      <div class="phone-stage" aria-hidden="true">
-        <div class="toast">
-          <div class="r-ic" style="background:var(--peach);color:var(--peachInk)">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+      <!-- 폰 목업 — 실제 앱 홈 화면 -->
+      <div class="phone-stage">
+        <div class="phone-wrap">
+          <div class="toast" aria-hidden="true">
+            <div class="r-ic" style="background:var(--peach);color:var(--peachInk)">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
+            </div>
+            <div><b>레오와 2마리의 친구들 [밥] 시간이에요!</b><small>테일로그 · 오후 8:00</small></div>
           </div>
-          <div><b>레오와 2마리의 친구들 [밥] 시간이에요!</b><small>테일로그 · 오후 8:00</small></div>
-        </div>
-        <div class="phone">
-          <div class="screen">
-            <div class="notch"></div>
-            <div class="s-head">
-              <div><small>10월 28일 수요일</small><b>오늘의 루틴</b></div>
-              <div class="s-bell"><svg viewBox="0 0 24 24" fill="none" stroke="#121A15" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg></div>
-            </div>
-
-            <div class="s-card">
-              <p class="s-title">할 일 3 <span>1개 완료</span></p>
-              <div class="routine">
-                <div class="r-ic" style="background:var(--peach);color:var(--peachInk)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11h18a9 9 0 0 1-18 0z"/><path d="M8 7c0-1.5 1-2 1-3.5M12 7c0-1.5 1-2 1-3.5M16 7c0-1.5 1-2 1-3.5"/></svg></div>
-                <div class="r-body"><b>급여</b><small>레오 · 루나 · 모모</small></div>
-                <div class="r-check on"></div>
-              </div>
-              <div class="routine">
-                <div class="r-ic" style="background:var(--clay);color:var(--clayInk)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="4"/><path d="M12 8v3l2 1"/></svg></div>
-                <div class="r-body"><b>체중 체크</b><small>레오 · 7일마다</small></div>
-                <div class="r-check"></div>
-              </div>
-              <div class="routine">
-                <div class="r-ic" style="background:var(--sky);color:var(--skyInk)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3s6 6.5 6 11a6 6 0 0 1-12 0c0-4.5 6-11 6-11z"/></svg></div>
-                <div class="r-body"><b>물그릇 교체</b><small>직접 만든 루틴 · 매일</small></div>
-                <div class="r-check"></div>
-              </div>
-            </div>
-
-            <div class="s-card">
-              <p class="s-title">내 개체</p>
-              <div class="pets">
-                <div class="pet"><i style="background:var(--butter)"></i><b>레오</b><small>레오파드 게코</small></div>
-                <div class="pet"><i style="background:var(--lilac)"></i><b>루나</b><small>크레스티드</small></div>
-                <div class="pet"><i style="background:var(--sky)"></i><b>모모</b><small>볼파이톤</small></div>
-              </div>
-            </div>
-
-            <div class="s-card">
-              <div class="weight"><span style="font-size:12px;font-weight:700;color:var(--ink2)">레오 체중</span><small>+3g ↑</small></div>
-              <div class="weight"><b>62g</b><span style="font-size:11px;color:var(--ink3)">최근 6주</span></div>
-              <div class="spark"><i style="height:48%"></i><i style="height:55%"></i><i style="height:52%"></i><i style="height:66%"></i><i style="height:74%"></i><i style="height:88%"></i></div>
-            </div>
+          <div class="phone">
+            <img class="screen-shot" src="/brand/screen-home.png" width="600" height="1298"
+                 alt="테일로그 앱 홈 화면 — 오늘 할 일(급여·청소)과 기록 캘린더" fetchpriority="high">
           </div>
         </div>
       </div>

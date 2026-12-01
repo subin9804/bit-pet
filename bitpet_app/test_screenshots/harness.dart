@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bitpet_app/core/theme/app_theme.dart';
 
 const kPhone = Size(390, 844);
+const kEmojiFallback = 'EmojiFallback';
 
 bool _fontsLoaded = false;
 
@@ -34,6 +35,13 @@ Future<void> loadAppFonts() async {
   final icons = FontLoader('MaterialIcons')
     ..addFont(rootBundle.load('fonts/MaterialIcons-Regular.otf'));
   await icons.load();
+  // 이모지(프로필 아바타·이별 표시)가 네모로 나오던 문제 — PC 에 있는 이모지 글꼴을 대체 글꼴로 건다
+  final emoji = File('C:/Windows/Fonts/seguiemj.ttf');
+  if (emoji.existsSync()) {
+    final l = FontLoader(kEmojiFallback)
+      ..addFont(Future.value(ByteData.sublistView(emoji.readAsBytesSync())));
+    await l.load();
+  }
   _fontsLoaded = true;
 }
 
@@ -69,7 +77,9 @@ Future<void> shot(
     overrides: overrides,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
+      theme: AppTheme.light.copyWith(
+        textTheme: AppTheme.light.textTheme.apply(fontFamilyFallback: const [kEmojiFallback]),
+      ),
       locale: const Locale('ko', 'KR'),
       supportedLocales: const [Locale('ko', 'KR')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,

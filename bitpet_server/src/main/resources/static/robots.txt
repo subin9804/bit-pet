@@ -1,0 +1,11 @@
+# tailog.me — 검색엔진 안내 (2026-12-01)
+# 홈·약관만 노출한다. 관리 페이지·API·NFC 태그 랜딩(개인 개체 정보)은 색인하지 않는다.
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /api/
+Disallow: /t/
+Disallow: /oauth2/
+Disallow: /login/
+
+Sitemap: https://tailog.me/sitemap.xml

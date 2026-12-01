@@ -207,6 +207,9 @@ bitpet:
       # 랜딩 페이지가 쓰는 로고·파비콘 (static/brand)
       - /brand/**
       - /favicon.ico
+      # 검색엔진 안내 (static/robots.txt · sitemap.xml)
+      - /robots.txt
+      - /sitemap.xml
       # 약관 공개 페이지 — 스토어 심사용 개인정보처리방침 URL (LegalPageController)
       - /legal
       - /legal/**
