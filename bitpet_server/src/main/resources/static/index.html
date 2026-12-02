@@ -98,12 +98,11 @@
     /* ── 히어로 ─────────────────────────────── */
     .hero { padding:56px 0 72px; }
     .hero .wrap { display:grid; grid-template-columns:1fr 1fr; gap:48px; align-items:center; }
-    .eyebrow { display:inline-flex; align-items:center; gap:6px; padding:6px 12px; border-radius:999px;
-               background:var(--brand100); color:var(--brand800); font-size:13px; font-weight:700; }
-    .eyebrow::before { content:""; width:6px; height:6px; border-radius:50%; background:var(--brand500); }
-    h1 { font-size:clamp(34px,5.4vw,56px); line-height:1.22; letter-spacing:-.035em; margin:18px 0 18px; font-weight:800; }
-    h1 em { font-style:normal; color:var(--brand700); }
-    .lead { font-size:clamp(16px,1.8vw,19px); color:var(--ink2); margin:0 0 32px; max-width:30em; }
+    /* 타이틀 (2026-12-02 정리) — 알약 배지·세 줄 강조색 제목을 걷어내고 한 줄 분류 + 두 줄 제목 + 짧은 설명 */
+    .eyebrow { margin:0; font-size:15px; font-weight:700; color:var(--brand700); letter-spacing:-.01em; }
+    h1 { font-size:clamp(36px,4.8vw,52px); line-height:1.25; letter-spacing:-.04em; margin:12px 0 20px; font-weight:800; }
+    .lead { font-size:clamp(16px,1.7vw,18px); line-height:1.7; color:var(--ink2); margin:0 0 36px; max-width:28em; }
+    .lead .nb { display:inline-block; } /* 구절 단위로 줄을 바꾼다 — '챙길 일은 / 테일로그가' 처럼 끊기지 않게 */
 
     .install { display:flex; align-items:center; gap:20px; flex-wrap:wrap; }
     .stores { display:flex; flex-direction:column; gap:10px; }
@@ -144,12 +143,14 @@
     /* z-index: 뒤에 오는 .phone(relative)이 위에 그려져 토스트를 덮던 문제 (2026-11-05)
        위치: 폰 화면을 가리지 않게 폰 **오른쪽 바깥**에 둔다 (2026-12-01). 데스크톱에선 폰을 칸 왼쪽에 붙여
        오른쪽 여백을 확보하고, 여백이 모자란 폭(아래 미디어 쿼리)에선 숨긴다. */
-    .toast { position:absolute; z-index:2; left:calc(100% + 14px); top:88px; width:170px; background:var(--bg); border-radius:var(--r-lg);
-             box-shadow:var(--shadow2); padding:10px 12px 10px 10px; display:flex; gap:10px; align-items:center;
+    /* 2026-12-02: 폭을 글자에 맞춰(제목 한 줄 + 앱·시각 한 줄 = 두 줄) 폰 오른쪽에 걸쳐 띄운다.
+       폰 밖에만 두면 자리가 모자란 폭에서 숨겨야 했다 — 이제 모바일에서도 폰 위에 겹쳐 보인다. */
+    .toast { position:absolute; z-index:2; left:96px; top:236px; width:max-content; background:var(--bg); border-radius:var(--r-lg);
+             box-shadow:var(--shadow2); padding:12px 18px 12px 12px; display:flex; gap:12px; align-items:center;
              animation:float 5s ease-in-out infinite; }
-    .toast .r-ic { width:32px; height:32px; }
-    .toast b { display:block; font-size:12.5px; }
-    .toast small { display:block; font-size:11px; color:var(--ink3); }
+    .toast img { width:36px; height:36px; border-radius:10px; flex:none; }
+    .toast b { display:block; font-size:14px; line-height:1.4; white-space:nowrap; letter-spacing:-.02em; }
+    .toast small { display:block; font-size:12px; line-height:1.4; color:var(--ink3); }
     @keyframes float { 50% { transform:translateY(-6px); } }
     @media (prefers-reduced-motion:reduce) { .toast { animation:none; } html { scroll-behavior:auto; } }
 
@@ -238,11 +239,14 @@
       .cta .stores { justify-content:center; }
       .phone-stage { justify-content:center; }
     }
-    /* 토스트를 폰 옆에 둘 자리가 모자란 폭 — 가리느니 숨긴다 */
-    @media (min-width:921px) and (max-width:1040px), (max-width:720px) { .toast { display:none; } }
+    /* 한 칸 배치(폰 가운데) — 배너도 폰 가운데에 겹친다 */
+    @media (max-width:920px) { .toast { left:50%; margin-left:-170px; width:340px; top:44%; } }
     @media (max-width:480px) {
       section { padding:56px 0; }
       .phone { width:272px; }
+      .toast { margin-left:-158px; width:316px; padding:10px 12px 10px 10px; gap:10px; }
+      .toast img { width:32px; height:32px; }
+      .toast b { font-size:13px; }
       .story-card { padding:36px 20px; border-radius:24px; }
       .story-body p { font-size:16px; }
       .story-body .intro, .story-body .story-quote { font-size:17px; }
@@ -267,9 +271,9 @@
   <div class="hero">
     <div class="wrap">
       <div class="hero-copy">
-        <span class="eyebrow">파충류 · 양서류 · 소동물 사육 기록</span>
-        <h1>매일의 돌봄,<br><em>가볍게 남기고</em><br>오래 기억해요</h1>
-        <p class="lead">급여·체중·청소·메모를 몇 번의 탭으로 기록하고,<br/>챙길 일은 테일로그가 먼저 알려드려요.<br/>우리 아이들의 기록을 한곳에 차곡차곡 모아볼 수 있어요.</p>
+        <p class="eyebrow">파충류 · 양서류 · 소동물 사육 기록 앱</p>
+        <h1>기록하고,<br>기억하세요</h1>
+        <p class="lead"><span class="nb">급여·체중·청소·메모를 몇 번의 탭으로 남기고,</span> <span class="nb">챙길 일은 테일로그가 먼저 알려드려요.</span></p>
 
         <div class="install" id="hero-install">
           <div class="stores">
@@ -301,9 +305,7 @@
       <div class="phone-stage">
         <div class="phone-wrap">
           <div class="toast" aria-hidden="true">
-            <div class="r-ic" style="background:var(--peach);color:var(--peachInk)">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>
-            </div>
+            <img src="/brand/icon-512.png" alt="" width="36" height="36">
             <div><b>레오와 2마리의 친구들 [밥] 시간이에요!</b><small>테일로그 · 오후 8:00</small></div>
           </div>
           <div class="phone">
