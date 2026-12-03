@@ -8,6 +8,9 @@ import '../../../../core/widgets/toast_message.dart';
 import '../providers/share_provider.dart';
 import '../../../../core/theme/app_icons.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/widgets/user_avatar.dart';
+import '../data/models/share_models.dart';
+import '../data/share_repository.dart';
 
 /// 공유 허브 — 공유코드·받은 초대·시작 안내를 한 곳에 모은 진입 화면.
 /// 마이페이지 '공유 관리'에서 진입.
@@ -28,6 +31,7 @@ class ShareHubScreen extends ConsumerWidget {
         onRefresh: () async {
           ref.invalidate(receivedBatchesProvider);
           ref.invalidate(myShareCodeProvider);
+          ref.invalidate(sharePartnersProvider);
         },
         child: ListView(
           padding: const EdgeInsets.all(16),
@@ -47,6 +51,9 @@ class ShareHubScreen extends ConsumerWidget {
 
             // 받은 초대
             _InboxRow(count: receivedCount),
+
+            // 함께 키우는 사람 — 내 개체를 공유받은 사람이 있을 때만
+            const _PartnersSection(),
           ],
         ),
       ),
@@ -181,6 +188,126 @@ class _ShareCodeCard extends ConsumerWidget {
               },
             ),
             orElse: () => const SizedBox.shrink(),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 함께 키우는 사람 — 내 개체를 하나라도 공유받은 사람 목록과 '새 개체도 자동으로 공유' 토글.
+/// 아무도 없으면 섹션을 통째로 숨긴다 (초대부터 해야 켤 수 있는 기능이라).
+class _PartnersSection extends ConsumerWidget {
+  const _PartnersSection();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final partners = ref.watch(sharePartnersProvider).valueOrNull ?? const [];
+    if (partners.isEmpty) return const SizedBox.shrink();
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const SizedBox(height: 24),
+        Text('함께 키우는 사람', style: AppTextStyles.h3),
+        const SizedBox(height: 4),
+        Text('자동 공유를 켜면 앞으로 등록하는 개체가 초대 없이 바로 공유돼요. 지금 있는 개체는 그대로예요.',
+            style: AppTextStyles.caption),
+        const SizedBox(height: 8),
+        Container(
+          decoration: AppDecor.cardRaised,
+          clipBehavior: Clip.antiAlias,
+          child: Column(
+            children: [
+              for (var i = 0; i < partners.length; i++) ...[
+                if (i > 0)
+                  const Divider(height: 1, indent: 68, color: AppColors.paleLine),
+                _PartnerRow(key: ValueKey(partners[i].userId), partner: partners[i]),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _PartnerRow extends ConsumerStatefulWidget {
+  final SharePartner partner;
+  const _PartnerRow({super.key, required this.partner});
+
+  @override
+  ConsumerState<_PartnerRow> createState() => _PartnerRowState();
+}
+
+class _PartnerRowState extends ConsumerState<_PartnerRow> {
+  late bool _value = widget.partner.autoShare;
+  bool _saving = false;
+
+  Future<void> _toggle(bool v) async {
+    setState(() {
+      _value = v;
+      _saving = true;
+    });
+    try {
+      await ref.read(shareRepositoryProvider).setAutoShare(widget.partner.userId, v);
+      if (!mounted) return;
+      showToast(
+          context,
+          v
+              ? '이제 새 개체는 ${widget.partner.name} 님에게도 바로 공유돼요'
+              : '새 개체 자동 공유를 껐어요');
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _value = !v);
+      showToast(context, '설정을 바꾸지 못했어요. 잠시 후 다시 시도해주세요.',
+          type: ToastType.error);
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final p = widget.partner;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 8, 6),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              UserAvatar(imageUrl: p.profileImageUrl, size: 40, borderWidth: 0),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(p.name,
+                        style: AppTextStyles.body,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis),
+                    const SizedBox(height: 2),
+                    Text(
+                      p.sharedPetCount > 0
+                          ? '개체 ${p.sharedPetCount}마리 함께 키우는 중'
+                          : '함께 키우는 개체 없음',
+                      style: AppTextStyles.caption,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          Padding(
+            padding: const EdgeInsets.only(left: 52),
+            child: Row(
+              children: [
+                Expanded(
+                    child: Text('새 개체도 자동으로 공유',
+                        style: AppTextStyles.body)),
+                Switch(value: _value, onChanged: _saving ? null : _toggle),
+              ],
+            ),
           ),
         ],
       ),

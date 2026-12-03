@@ -30,3 +30,8 @@ final petSentInvitationsProvider =
     FutureProvider.family<List<ShareInvitation>, int>((ref, petId) async {
   return ref.watch(shareRepositoryProvider).sent(petId);
 });
+
+/// 함께 키우는 사람 (공유 관리 화면) — 자동 공유 토글 포함
+final sharePartnersProvider = FutureProvider<List<SharePartner>>((ref) async {
+  return ref.watch(shareRepositoryProvider).partners();
+});

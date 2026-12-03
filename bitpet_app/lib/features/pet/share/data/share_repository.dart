@@ -221,4 +221,33 @@ class ShareRepository {
       _mapDioError(e, '나가기 실패');
     }
   }
+
+  // ── 함께 키우는 사람 · 새 개체 자동 공유 ─────────────────────
+
+  /// 내 개체를 공유받은 사람 목록 (+ 자동 공유 여부)
+  Future<List<SharePartner>> partners() async {
+    try {
+      final res = await _dio.get('/pets/share/partners');
+      final apiRes = ApiResponse.fromJson(
+        res.data as Map<String, dynamic>,
+        (d) => (d as List)
+            .map((e) => SharePartner.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+      return apiRes.data ?? [];
+    } on DioException catch (e) {
+      _mapDioError(e, '함께 키우는 사람 조회 실패');
+    }
+  }
+
+  /// 새 개체 자동 공유 켜기·끄기 — 지금 있는 개체는 건드리지 않는다
+  Future<void> setAutoShare(int targetUserId, bool enabled) async {
+    try {
+      await _dio.put('/pets/share/partners/$targetUserId/auto-share',
+          data: {'enabled': enabled});
+    } on DioException catch (e) {
+      _mapDioError(e, '자동 공유 설정 실패');
+    }
+  }
 }
+

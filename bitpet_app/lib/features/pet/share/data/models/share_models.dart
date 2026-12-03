@@ -198,3 +198,29 @@ class Keeper {
             : null,
       );
 }
+
+/// 함께 키우는 사람 — 내 개체를 하나 이상 공유받은 사람 (2026-12-03).
+/// [autoShare] 가 켜져 있으면 이후 새로 생기는 내 개체가 초대 없이 이 사람에게도 붙는다.
+class SharePartner {
+  final int userId;
+  final String name;
+  final String? profileImageUrl;
+  final int sharedPetCount;
+  final bool autoShare;
+
+  const SharePartner({
+    required this.userId,
+    required this.name,
+    this.profileImageUrl,
+    required this.sharedPetCount,
+    required this.autoShare,
+  });
+
+  factory SharePartner.fromJson(Map<String, dynamic> json) => SharePartner(
+        userId: json['userId'] as int,
+        name: json['name'] as String? ?? '',
+        profileImageUrl: json['profileImageUrl'] as String?,
+        sharedPetCount: json['sharedPetCount'] as int? ?? 0,
+        autoShare: json['autoShare'] as bool? ?? false,
+      );
+}
