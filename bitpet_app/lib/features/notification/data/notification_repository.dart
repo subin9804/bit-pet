@@ -61,12 +61,14 @@ class NotificationRepository {
     bool? comment,
     bool? postLike,
     bool? marketing,
+    RoutineAlertMode? routineAlertMode,
   }) async {
     final res = await _dio.patch('/notifications/settings', data: {
       if (routine != null) 'routine': routine,
       if (comment != null) 'comment': comment,
       if (postLike != null) 'postLike': postLike,
       if (marketing != null) 'marketing': marketing,
+      if (routineAlertMode != null) 'routineAlertMode': routineAlertMode.code,
     });
     final apiRes = ApiResponse.fromJson(
       res.data as Map<String, dynamic>,

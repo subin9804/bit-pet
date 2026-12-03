@@ -28,14 +28,16 @@ public class DeviceTokenService {
     @Transactional
     public void register(Long userId, DeviceTokenRegisterRequest request) {
         DevicePlatform platform = request.platform();
+        boolean alertCapable = Boolean.TRUE.equals(request.alertCapable());
         deviceTokenRepository.findByDeviceToken(request.deviceToken())
                 .ifPresentOrElse(
-                        token -> token.refresh(userId, platform, request.deviceInfo()),
+                        token -> token.refresh(userId, platform, request.deviceInfo(), alertCapable),
                         () -> deviceTokenRepository.save(DeviceTokenRls.builder()
                                 .userId(userId)
                                 .deviceToken(request.deviceToken())
                                 .platform(platform)
                                 .deviceInfo(request.deviceInfo())
+                                .alertCapable(alertCapable)
                                 .build()));
     }
 
@@ -45,10 +47,9 @@ public class DeviceTokenService {
         deviceTokenRepository.deleteByDeviceToken(deviceToken);
     }
 
-    public List<String> findTokensByUser(Long userId) {
-        return deviceTokenRepository.findByUserId(userId).stream()
-                .map(DeviceTokenRls::getDeviceToken)
-                .toList();
+    /** 유저의 기기 전체 — 루틴 알림을 기기마다 다른 형태로 보내야 해서 토큰과 함께 능력도 본다 */
+    public List<DeviceTokenRls> findDevicesByUser(Long userId) {
+        return deviceTokenRepository.findByUserId(userId);
     }
 
     /**

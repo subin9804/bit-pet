@@ -13,7 +13,9 @@ import com.google.firebase.messaging.Notification;
 import com.google.firebase.messaging.SendResponse;
 import io.bitpet.common.config.FcmProperties;
 import io.bitpet.notification.domain.NotificationLogDtl;
+import io.bitpet.notification.domain.DeviceTokenRls;
 import io.bitpet.notification.domain.NotificationType;
+import io.bitpet.notification.domain.RoutineAlertMode;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.ObjectProvider;
@@ -51,23 +53,75 @@ public class FcmSender {
     /** @param postId 탭하면 열 게시글. 댓글 알림은 referenceId 가 commentId 라 호출부가 넘겨 준다 — 댓글은
      *               아직 커밋 전(알림은 REQUIRES_NEW)이라 여기서 다시 조회하면 안 보인다. */
     public int send(NotificationLogDtl notificationLog, Long postId) {
+        return send(notificationLog, postId, null);
+    }
+
+    /**
+     * @param alertMode 루틴 알림 울림 방식. null 이 아니면(= 루틴 알림) 그걸 지원하는 기기에는
+     *                  <b>data-only</b> 로 보내 앱이 직접 알림을 그리게 한다 — 끌 때까지 반복은
+     *                  OS 가 대신 띄우는 일반 푸시로는 만들 수 없다. 지원하지 않는 기기(구버전 앱·iOS)는
+     *                  data-only 를 받으면 아무것도 안 뜨므로 예전 그대로 일반 푸시를 받는다.
+     */
+    public int send(NotificationLogDtl notificationLog, Long postId, RoutineAlertMode alertMode) {
         FirebaseMessaging messaging = firebaseMessagingProvider.getIfAvailable();
         if (messaging == null) {
             return 0;
         }
 
-        List<String> tokens = deviceTokenService.findTokensByUser(notificationLog.getUserId());
-        if (tokens.isEmpty()) {
+        List<DeviceTokenRls> devices = deviceTokenService.findDevicesByUser(notificationLog.getUserId());
+        if (devices.isEmpty()) {
             return 0;
         }
+        List<String> drawn = new ArrayList<>();
+        List<String> plain = new ArrayList<>();
+        for (DeviceTokenRls d : devices) {
+            (alertMode != null && d.isAlertCapable() ? drawn : plain).add(d.getDeviceToken());
+        }
 
-        MulticastMessage message = MulticastMessage.builder()
+        Map<String, String> data = buildData(notificationLog, postId);
+        int sent = 0;
+        if (!plain.isEmpty()) {
+            sent += dispatch(messaging, notificationLog, plain, plainMessage(notificationLog, plain, data));
+        }
+        if (!drawn.isEmpty()) {
+            Map<String, String> drawnData = new HashMap<>(data);
+            drawnData.put("title", notificationLog.getTitle());
+            drawnData.put("body", notificationLog.getBody());
+            drawnData.put("alertMode", alertMode.name());
+            sent += dispatch(messaging, notificationLog, drawn, MulticastMessage.builder()
+                    .addAllTokens(drawn)
+                    .putAllData(drawnData)
+                    .setAndroidConfig(AndroidConfig.builder()
+                            .setPriority(AndroidConfig.Priority.HIGH)
+                            .build())
+                    .build());
+        }
+        return sent;
+    }
+
+    private int dispatch(FirebaseMessaging messaging, NotificationLogDtl notificationLog,
+                         List<String> tokens, MulticastMessage message) {
+        try {
+            BatchResponse response = messaging.sendEachForMulticast(message);
+            cleanUpInvalidTokens(tokens, response);
+            return response.getSuccessCount();
+        } catch (FirebaseMessagingException e) {
+            log.warn("[FCM] 발송 실패 (userId={}, notificationId={}): {}",
+                    notificationLog.getUserId(), notificationLog.getId(), e.getMessage());
+            return 0;
+        }
+    }
+
+    /** OS 가 바로 띄우는 일반 푸시 */
+    private MulticastMessage plainMessage(NotificationLogDtl notificationLog, List<String> tokens,
+                                          Map<String, String> data) {
+        return MulticastMessage.builder()
                 .addAllTokens(tokens)
                 .setNotification(Notification.builder()
                         .setTitle(notificationLog.getTitle())
                         .setBody(notificationLog.getBody())
                         .build())
-                .putAllData(buildData(notificationLog, postId))
+                .putAllData(data)
                 .setAndroidConfig(AndroidConfig.builder()
                         .setPriority(AndroidConfig.Priority.HIGH)
                         .setNotification(AndroidNotification.builder()
@@ -79,16 +133,6 @@ public class FcmSender {
                         .setAps(Aps.builder().setSound("default").build())
                         .build())
                 .build();
-
-        try {
-            BatchResponse response = messaging.sendEachForMulticast(message);
-            cleanUpInvalidTokens(tokens, response);
-            return response.getSuccessCount();
-        } catch (FirebaseMessagingException e) {
-            log.warn("[FCM] 발송 실패 (userId={}, notificationId={}): {}",
-                    notificationLog.getUserId(), notificationLog.getId(), e.getMessage());
-            return 0;
-        }
     }
 
     /** 앱이 알림을 탭했을 때 어디로 보낼지 판단할 수 있도록 타입·참조 ID 를 data 로 함께 전달 */

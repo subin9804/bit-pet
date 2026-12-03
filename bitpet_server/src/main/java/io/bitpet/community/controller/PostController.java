@@ -60,15 +60,17 @@ public class PostController {
         return ApiResponse.ok(postService.createPost(principal.userId(), request));
     }
 
-    @Operation(summary = "게시글 목록 (카테고리 필터 / 커서 무한스크롤 / 공지 상단 고정)",
-            description = "cursor 없이 부르면 첫 묶음(고정 글 포함). 다음은 응답의 nextCursor 를 cursor 로. size 최대 50")
+    @Operation(summary = "게시글 목록 (카테고리 필터 / 커서 무한스크롤 / 공지 상단 고정 / 검색)",
+            description = "cursor 없이 부르면 첫 묶음(고정 글 포함). 다음은 응답의 nextCursor 를 cursor 로. size 최대 50. "
+                    + "q 가 있으면 제목+본문 검색 — 고정 글을 위로 올리지 않고 같은 커서 방식으로 이어진다")
     @GetMapping
     public ApiResponse<PostFeedResponse> listPosts(
             @AuthenticationPrincipal AuthPrincipal principal,
             @RequestParam(required = false) Long categoryId,
             @RequestParam(required = false) Long cursor,
-            @RequestParam(defaultValue = "20") int size) {
-        return ApiResponse.ok(postService.listPosts(principal.userId(), categoryId, cursor, size));
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String q) {
+        return ApiResponse.ok(postService.listPosts(principal.userId(), categoryId, cursor, size, q));
     }
 
     @Operation(summary = "내 게시글 목록")

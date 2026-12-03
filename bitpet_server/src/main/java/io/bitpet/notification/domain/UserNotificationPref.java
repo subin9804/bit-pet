@@ -3,6 +3,8 @@ package io.bitpet.notification.domain;
 import io.bitpet.common.entity.BaseTimeEntity;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import lombok.AccessLevel;
@@ -38,6 +40,11 @@ public class UserNotificationPref extends BaseTimeEntity {
     @Column(name = "post_like", nullable = false)
     private boolean postLike = true;
 
+    /** 루틴 알림 울림 방식 (V3). 기본 무음 — 화면에만 뜬다. */
+    @Enumerated(EnumType.STRING)
+    @Column(name = "routine_alert_mode", nullable = false, length = 10)
+    private RoutineAlertMode routineAlertMode = RoutineAlertMode.SILENT;
+
     private UserNotificationPref(Long userId) {
         this.userId = userId;
     }
@@ -50,7 +57,9 @@ public class UserNotificationPref extends BaseTimeEntity {
      * 전달된 항목만 반영한다. null 은 "안 바꿈"이지 false 가 아니다 —
      * 토글 하나를 누른 요청이 나머지를 전부 꺼버리면 안 된다.
      */
-    public void update(Boolean routine, Boolean comment, Boolean postLike) {
+    public void update(Boolean routine, Boolean comment, Boolean postLike,
+                       RoutineAlertMode routineAlertMode) {
+        if (routineAlertMode != null) this.routineAlertMode = routineAlertMode;
         if (routine != null) this.routine = routine;
         if (comment != null) this.comment = comment;
         if (postLike != null) this.postLike = postLike;

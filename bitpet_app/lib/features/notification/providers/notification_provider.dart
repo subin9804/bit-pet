@@ -37,6 +37,10 @@ class NotificationPrefNotifier
   Future<String?> setMarketing(bool v) => _apply(
       optimistic: (p) => _copy(p, marketing: v), send: () => _repo.updatePref(marketing: v));
 
+  Future<String?> setRoutineAlertMode(RoutineAlertMode v) => _apply(
+      optimistic: (p) => _copy(p, routineAlertMode: v),
+      send: () => _repo.updatePref(routineAlertMode: v));
+
   /// @return 실패 시 사용자에게 보여줄 메시지, 성공이면 null
   Future<String?> _apply({
     required NotificationPref Function(NotificationPref) optimistic,
@@ -61,6 +65,7 @@ class NotificationPrefNotifier
     bool? comment,
     bool? postLike,
     bool? marketing,
+    RoutineAlertMode? routineAlertMode,
   }) =>
       NotificationPref(
         routine: routine ?? p.routine,
@@ -68,6 +73,7 @@ class NotificationPrefNotifier
         postLike: postLike ?? p.postLike,
         system: p.system,
         marketing: marketing ?? p.marketing,
+        routineAlertMode: routineAlertMode ?? p.routineAlertMode,
       );
 }
 

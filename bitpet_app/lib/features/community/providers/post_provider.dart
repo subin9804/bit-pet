@@ -7,8 +7,13 @@ import '../data/post_repository.dart';
 // 선택된 카테고리 필터 (null = 전체). 서버 categoryId(Long) 기준.
 final categoryFilterProvider = StateProvider<int?>((ref) => null);
 
-// 검색어 (현재 로드된 목록에 대한 클라이언트 필터)
+// 검색창에 친 글자 그대로 (입력칸 표시용)
 final postSearchProvider = StateProvider<String>((ref) => '');
+
+/// 서버로 보낼 검색어 — 입력이 300ms 멈춘 뒤에 화면이 넣는다 (글자마다 요청하지 않게).
+/// 비어 있으면 보통 피드. 제목·본문을 서버가 찾는다 (2026-12-03).
+/// ⛔ 받은 목록을 클라이언트에서 거르는 것으로 되돌리지 말 것 — 앞 20개 안에서만 찾게 된다.
+final feedQueryProvider = StateProvider<String>((ref) => '');
 
 // 카테고리 전체 목록 (게시글 라벨/색상 해석용 — 숨긴 카테고리도 포함)
 //
@@ -124,10 +129,12 @@ void invalidateFeed(WidgetRef ref) {
 final feedProvider =
     StateNotifierProvider<FeedNotifier, FeedState>((ref) {
   final categoryId = ref.watch(categoryFilterProvider);
+  final query = ref.watch(feedQueryProvider).trim();
   return FeedNotifier(
     ref.watch(postRepositoryProvider),
     categoryId,
     ref.watch(feedCacheProvider),
+    query.isEmpty ? null : query,
   );
 });
 
@@ -135,15 +142,17 @@ class FeedNotifier extends StateNotifier<FeedState> {
   final PostRepository _repo;
   final int? _categoryId;
   final Map<int?, List<Post>> _cache;
+  /// 검색어. 있으면 캐시를 쓰지도 채우지도 않는다 — 캐시는 게시판 첫 화면용이다
+  final String? _query;
   /// 다음 묶음을 받을 기준 — 지금까지 받은 마지막 일반 글의 id (서버가 알려준다)
   int? _cursor;
   /// 첫 묶음을 받는 중. 미리 보여준 목록 위에서 loadMore 가 먼저 돌면
   /// cursor 없이 첫 묶음을 또 받아 글이 두 번 붙는다
   bool _refreshing = false;
 
-  FeedNotifier(this._repo, this._categoryId, this._cache)
+  FeedNotifier(this._repo, this._categoryId, this._cache, [this._query])
       : super(const FeedState()) {
-    final seed = _seed();
+    final seed = _query == null ? _seed() : const <Post>[];
     if (seed.isNotEmpty) state = FeedState(posts: seed, loading: false);
     refresh();
   }
@@ -165,10 +174,10 @@ class FeedNotifier extends StateNotifier<FeedState> {
     final hadPosts = state.posts.isNotEmpty;
     if (!hadPosts) state = const FeedState(loading: true);
     try {
-      final p = await _repo.getFeed(categoryId: _categoryId);
+      final p = await _repo.getFeed(categoryId: _categoryId, q: _query);
       if (!mounted) return;
       _cursor = p.nextCursor;
-      _cache[_categoryId] = p.items;
+      if (_query == null) _cache[_categoryId] = p.items;
       state = FeedState(posts: p.items, loading: false, hasMore: p.hasMore);
     } catch (e) {
       if (!mounted) return;
@@ -185,11 +194,12 @@ class FeedNotifier extends StateNotifier<FeedState> {
     }
     state = state.copyWith(loadingMore: true);
     try {
-      final p = await _repo.getFeed(categoryId: _categoryId, cursor: _cursor);
+      final p = await _repo.getFeed(
+          categoryId: _categoryId, cursor: _cursor, q: _query);
       if (!mounted) return;
       _cursor = p.nextCursor;
       final posts = [...state.posts, ...p.items];
-      _cache[_categoryId] = posts;
+      if (_query == null) _cache[_categoryId] = posts;
       state = state.copyWith(
         posts: posts,
         loadingMore: false,

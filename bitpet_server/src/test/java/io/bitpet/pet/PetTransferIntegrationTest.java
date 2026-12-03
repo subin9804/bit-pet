@@ -33,6 +33,46 @@ class PetTransferIntegrationTest extends IntegrationTestBase {
     @Autowired private PetSharingService sharingService;
     @Autowired private PetKeeperRlsRepository keeperRepository;
     @Autowired private PetShareInvitationRepository invitationRepository;
+    @Autowired private io.bitpet.pet.repository.PetOwnerTransferHstRepository transferHistory;
+    @Autowired private io.bitpet.pet.service.PetPurgeService petPurge;
+    @Autowired private org.springframework.transaction.support.TransactionTemplate tx;
+
+    @Test
+    void 재분양하면_이력이_순서대로_쌓이고_개체를_지워도_남는다() {
+        Long breeder = signup();
+        Long first   = signup();
+        Long second  = signup();
+        Long petId   = createPet(breeder, "레오");
+
+        Long inv1 = sharingService.invite(breeder, petId,
+                new ShareInviteRequest(codeOf(first), ShareInviteType.TRANSFER)).id();
+        sharingService.accept(first, inv1);
+        Long inv2 = sharingService.invite(first, petId,
+                new ShareInviteRequest(codeOf(second), ShareInviteType.TRANSFER)).id();
+        sharingService.accept(second, inv2);
+
+        var rows = transferHistory.findAllByPetIdOrderByIdAsc(petId);
+        assertThat(rows).extracting(r -> r.getFromUserId(), r -> r.getToUserId(), r -> r.getInvitationId())
+                .containsExactly(
+                        org.assertj.core.groups.Tuple.tuple(breeder, first, inv1),
+                        org.assertj.core.groups.Tuple.tuple(first, second, inv2));
+        assertThat(rows).allSatisfy(r -> assertThat(r.getReason())
+                .isEqualTo(io.bitpet.pet.domain.PetOwnerTransferHst.Reason.TRANSFER));
+
+        tx.executeWithoutResult(s -> petPurge.purge(petId));
+        assertThat(invitationRepository.findById(inv1)).isEmpty();          // 초대 행은 같이 지워지지만
+        assertThat(transferHistory.findAllByPetIdOrderByIdAsc(petId)).hasSize(2);   // 이력은 남는다
+    }
+
+    @Test
+    void 함께_키우기는_소유권_이력에_남지_않는다() {
+        Long owner = signup();
+        Long keeper = signup();
+        Long petId = createPet(owner, "레오");
+        sharingService.accept(keeper, sharingService.invite(owner, petId,
+                new ShareInviteRequest(codeOf(keeper), ShareInviteType.SHARE)).id());
+        assertThat(transferHistory.findAllByPetIdOrderByIdAsc(petId)).isEmpty();
+    }
 
     @Test
     void 분양하면_새_소유자만_남고_기존_소유자와_사육자는_빠진다() {

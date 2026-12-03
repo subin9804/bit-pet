@@ -202,7 +202,11 @@ public class NotificationService {
         }
 
         try {
-            fcmSender.send(notificationLog, postId);
+            // 루틴 알림만 울림 방식(마이페이지 > 알림 설정)을 따른다
+            fcmSender.send(notificationLog, postId,
+                    notificationLog.getNotificationType() == NotificationType.ROUTINE_ALARM
+                            ? notificationPrefService.routineAlertMode(notificationLog.getUserId())
+                            : null);
         } catch (Exception e) {
             log.warn("[FCM] 푸시 발송 중 예외 (userId={}): {}", notificationLog.getUserId(), e.getMessage());
             notificationLog.markFailed(e.getMessage());

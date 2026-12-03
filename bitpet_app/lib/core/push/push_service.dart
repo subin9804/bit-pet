@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
+import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -20,13 +21,126 @@ const String _kChannelDescription = '루틴 알람, 댓글·좋아요 등 테일
 
 final _localNotifications = FlutterLocalNotificationsPlugin();
 
+// ─── 루틴 알림 울림 방식 (2026-12-03) ──────────────────────────────────────────
+//
+// 서버는 울림 방식을 지원하는 기기(토큰 등록 때 alertCapable=true)에 루틴 알림을
+// **data-only** 로 보낸다. OS 가 대신 띄우는 일반 푸시로는 '끌 때까지 반복'을 만들 수 없어서
+// 앱이 직접 그린다. 방식은 마이페이지 > 알림 설정에서 고르고 기본은 무음(화면에만)이다.
+//
+// 소리·진동은 Android 8+ 에서 **채널에 묶여** 알림마다 바꿀 수 없다 → 방식마다 채널 하나.
+// ⛔ 채널을 한 번 만들면 소리·진동 설정을 앱이 바꿀 수 없다(사용자 설정이 우선). 바꿔야 하면 새 id 로.
+
+const _kActionAlertSettings = 'routine_alert_settings';
+
+/// Notification.FLAG_INSISTENT — 사용자가 알림을 누르거나 밀거나 알림창을 열 때까지 소리·진동 반복
+const _kFlagInsistent = 4;
+
+final _kAlarmVibration = Int64List.fromList([0, 800, 600, 800]);
+
+final _routineSoundChannel = AndroidNotificationChannel(
+  'routine_alert_sound',
+  '루틴 알림 · 벨소리',
+  description: '끌 때까지 알람 소리와 진동이 울려요',
+  importance: Importance.max,
+  sound: const UriAndroidNotificationSound('content://settings/system/alarm_alert'),
+  // 알람 음량으로 울린다 — 휴대폰이 무음·진동 모드여도 들린다
+  audioAttributesUsage: AudioAttributesUsage.alarm,
+  vibrationPattern: _kAlarmVibration,
+);
+
+final _routineVibrateChannel = AndroidNotificationChannel(
+  'routine_alert_vibrate',
+  '루틴 알림 · 진동',
+  description: '끌 때까지 진동이 울려요',
+  importance: Importance.max,
+  playSound: false,
+  vibrationPattern: _kAlarmVibration,
+);
+
+const _routineSilentChannel = AndroidNotificationChannel(
+  'routine_alert_silent',
+  '루틴 알림 · 무음',
+  description: '소리·진동 없이 화면에만 떠요',
+  importance: Importance.high,
+  playSound: false,
+  enableVibration: false,
+);
+
+Future<void> _createChannels(FlutterLocalNotificationsPlugin plugin) async {
+  final android = plugin.resolvePlatformSpecificImplementation<
+      AndroidFlutterLocalNotificationsPlugin>();
+  if (android == null) return;
+  await android.createNotificationChannel(const AndroidNotificationChannel(
+    kDefaultChannelId,
+    _kChannelName,
+    description: _kChannelDescription,
+    importance: Importance.high,
+  ));
+  for (final ch in [_routineSoundChannel, _routineVibrateChannel, _routineSilentChannel]) {
+    await android.createNotificationChannel(ch);
+  }
+}
+
+/// 서버가 직접 그리라고 보낸 루틴 알림인가 (data-only + alertMode)
+bool _isDrawnRoutineAlert(RemoteMessage m) =>
+    m.notification == null && m.data['alertMode'] != null;
+
+Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMessage m) async {
+  final data = m.data;
+  final mode = data['alertMode'];
+  final ch = switch (mode) {
+    'SOUND' => _routineSoundChannel,
+    'VIBRATE' => _routineVibrateChannel,
+    _ => _routineSilentChannel,
+  };
+  final ringing = mode == 'SOUND' || mode == 'VIBRATE';
+  final id = int.tryParse('${data['notificationId']}') ?? m.hashCode;
+
+  await plugin.show(
+    id: id & 0x7fffffff,
+    title: data['title'],
+    body: data['body'],
+    notificationDetails: NotificationDetails(
+      android: AndroidNotificationDetails(
+        ch.id,
+        ch.name,
+        channelDescription: ch.description,
+        importance: ch.importance,
+        priority: ringing ? Priority.max : Priority.high,
+        playSound: ch.playSound,
+        sound: ch.sound,
+        enableVibration: ch.enableVibration,
+        vibrationPattern: ch.vibrationPattern,
+        audioAttributesUsage: ch.audioAttributesUsage,
+        category: ringing ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.reminder,
+        additionalFlags: ringing ? Int32List.fromList([_kFlagInsistent]) : null,
+        // 울림 방식을 마이페이지에서 바꿀 수 있다는 걸 알림에서 바로 알려준다
+        actions: const [
+          AndroidNotificationAction(_kActionAlertSettings, '울림 방식 바꾸기',
+              showsUserInterface: true),
+        ],
+      ),
+    ),
+    payload: jsonEncode(data),
+  );
+}
+
 /// 앱이 종료/백그라운드 상태일 때 도착한 메시지 핸들러.
 /// 별도 isolate 에서 실행되므로 Firebase 를 다시 초기화해야 한다.
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // notification 페이로드가 있으면 OS가 알아서 트레이에 띄우므로 여기서 별도 처리는 하지 않는다.
-  debugPrint('[FCM] background message: ${message.messageId}');
+  // notification 페이로드가 있으면 OS가 알아서 트레이에 띄운다.
+  // 루틴 알림(data-only)만 여기서 직접 그린다 — 별도 isolate 라 플러그인도 새로 초기화한다.
+  if (_isDrawnRoutineAlert(message)) {
+    final plugin = FlutterLocalNotificationsPlugin();
+    await plugin.initialize(
+      settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+    );
+    await _createChannels(plugin);
+    await _showRoutineAlert(plugin, message);
+  }
 }
 
 final pushServiceProvider = Provider<PushService>((ref) => PushService(ref));
@@ -73,6 +187,17 @@ class PushService {
     final initialMessage = await messaging.getInitialMessage();
     if (initialMessage != null) {
       _handleMessageTap(initialMessage);
+    }
+
+    // 종료 상태에서 우리가 직접 그린 알림(루틴 알림)을 눌러 앱 시작
+    try {
+      final launch = await _localNotifications.getNotificationAppLaunchDetails();
+      final response = launch?.notificationResponse;
+      if (launch?.didNotificationLaunchApp == true && response != null) {
+        _onLocalResponse(response);
+      }
+    } catch (e) {
+      debugPrint('[FCM] 알림 실행 정보 조회 실패: $e');
     }
 
     messaging.onTokenRefresh.listen(_sendTokenToServer);
@@ -140,6 +265,8 @@ class PushService {
             deviceToken: token,
             platform: Platform.isIOS ? 'IOS' : 'ANDROID',
             deviceInfo: _deviceInfo(),
+            // iOS 는 data-only 푸시를 앱이 그릴 수 없다 → 일반 푸시를 받는다
+            alertCapable: Platform.isAndroid,
           );
       _currentToken = token;
       debugPrint('[FCM] 디바이스 토큰 등록 완료');
@@ -159,28 +286,27 @@ class PushService {
 
     await _localNotifications.initialize(
       settings: const InitializationSettings(android: androidInit, iOS: iosInit),
-      onDidReceiveNotificationResponse: (response) {
-        final payload = response.payload;
-        if (payload == null) return;
-        _routeToTarget(
-          Map<String, dynamic>.from(jsonDecode(payload) as Map),
-        );
-      },
+      onDidReceiveNotificationResponse: _onLocalResponse,
     );
+    await _createChannels(_localNotifications);
+  }
 
-    const channel = AndroidNotificationChannel(
-      kDefaultChannelId,
-      _kChannelName,
-      description: _kChannelDescription,
-      importance: Importance.high,
-    );
-    await _localNotifications
-        .resolvePlatformSpecificImplementation<
-            AndroidFlutterLocalNotificationsPlugin>()
-        ?.createNotificationChannel(channel);
+  /// 우리가 그린 알림을 눌렀을 때. '울림 방식 바꾸기' 버튼이면 알림 설정으로 간다.
+  void _onLocalResponse(NotificationResponse response) {
+    if (response.actionId == _kActionAlertSettings) {
+      _openOver(_ref.read(routerProvider), '/my/notifications', base: '/my');
+      return;
+    }
+    final payload = response.payload;
+    if (payload == null) return;
+    _routeToTarget(Map<String, dynamic>.from(jsonDecode(payload) as Map));
   }
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
+    if (_isDrawnRoutineAlert(message)) {
+      await _showRoutineAlert(_localNotifications, message);
+      return;
+    }
     final notification = message.notification;
     if (notification == null) return;
 

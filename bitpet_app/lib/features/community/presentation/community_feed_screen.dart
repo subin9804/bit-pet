@@ -1,4 +1,6 @@
 // 07 · 커뮤니티 리스트 — 무한 스크롤 + 서버 카테고리 + 공지 상단 고정
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -55,6 +57,8 @@ class CommunityFeedScreen extends ConsumerStatefulWidget {
 class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
   bool _showSearch = false;
   final _scrollCtrl = ScrollController();
+  /// 검색어를 서버로 보내기 전 잠깐 기다린다 — 글자마다 요청하지 않게
+  Timer? _searchDebounce;
 
   @override
   void initState() {
@@ -64,6 +68,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _scrollCtrl.removeListener(_onScroll);
     _scrollCtrl.dispose();
     super.dispose();
@@ -125,7 +130,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
         titleSpacing: AppSpacing.xl,
         actions: [
           IconButton(
-            tooltip: _showSearch ? '검색 닫기' : '제목 검색',
+            tooltip: _showSearch ? '검색 닫기' : '검색',
             onPressed: _toggleSearch,
             icon: Icon(
               _showSearch ? Icons.close : Icons.search,
@@ -162,10 +167,9 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
               ),
               child: AppSearchField(
                 value: search,
-                hintText: '제목 검색',
+                hintText: '제목·내용 검색',
                 autofocus: true,
-                onChanged: (v) =>
-                    ref.read(postSearchProvider.notifier).state = v,
+                onChanged: _onSearchChanged,
               ),
             ),
 
@@ -209,7 +213,7 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
           const SizedBox(height: AppSpacing.sm),
 
           // ── 게시글 목록 ──────────────────────────────────
-          Expanded(child: _buildBody(feed, search, catById)),
+          Expanded(child: _buildBody(feed, catById)),
         ],
       ),
       // ── 글쓰기 버튼 (홈 FAB와 동일 위치·크기) ──────────
@@ -236,13 +240,23 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
   void _toggleSearch() {
     setState(() => _showSearch = !_showSearch);
     if (!_showSearch) {
+      _searchDebounce?.cancel();
       ref.read(postSearchProvider.notifier).state = '';
+      ref.read(feedQueryProvider.notifier).state = '';
     }
+  }
+
+  void _onSearchChanged(String v) {
+    ref.read(postSearchProvider.notifier).state = v;
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+      if (!mounted) return;
+      ref.read(feedQueryProvider.notifier).state = v.trim();
+    });
   }
 
   Widget _buildBody(
     FeedState feed,
-    String search,
     Map<int, PostCategory> catById,
   ) {
     if (feed.loading) {
@@ -259,10 +273,9 @@ class _CommunityFeedScreenState extends ConsumerState<CommunityFeedScreen> {
       );
     }
 
-    final q = search.trim().toLowerCase();
-    final filtered = q.isEmpty
-        ? feed.posts
-        : feed.posts.where((p) => p.title.toLowerCase().contains(q)).toList();
+    // 검색은 서버가 한다 — 여기 온 목록이 곧 결과다
+    final q = ref.watch(feedQueryProvider).trim();
+    final filtered = feed.posts;
 
     if (filtered.isEmpty) {
       return RefreshIndicator(

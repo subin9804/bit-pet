@@ -59,11 +59,15 @@ class FakePostRepo extends PostRepository {
   Future<List<PostCategory>> getCategories() async => categories;
 
   @override
-  Future<FeedPage> getFeed({int? categoryId, int? cursor, int size = 20}) async =>
+  Future<FeedPage> getFeed(
+          {int? categoryId, int? cursor, int size = 20, String? q}) async =>
       FeedPage(
-        items: categoryId == null
-            ? feed
-            : feed.where((p) => p.categoryId == categoryId).toList(),
+        items: feed
+            .where((p) => categoryId == null || p.categoryId == categoryId)
+            .where((p) =>
+                q == null ||
+                '${p.title} ${p.content}'.toLowerCase().contains(q.toLowerCase()))
+            .toList(),
         nextCursor: null,
       );
 

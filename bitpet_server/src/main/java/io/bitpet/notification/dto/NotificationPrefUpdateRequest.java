@@ -1,5 +1,7 @@
 package io.bitpet.notification.dto;
 
+import io.bitpet.notification.domain.RoutineAlertMode;
+
 /**
  * 알림 설정 부분 수정. <b>전부 nullable 이고 null 은 "안 바꿈"이다.</b>
  *
@@ -13,6 +15,7 @@ public record NotificationPrefUpdateRequest(
         Boolean routine,
         Boolean comment,
         Boolean postLike,
-        Boolean marketing
+        Boolean marketing,
+        RoutineAlertMode routineAlertMode
 ) {
 }

@@ -48,6 +48,7 @@ public class PetWithdrawalService {
     private final RoutineMaintenanceService routineMaintenance;
     private final PetPurgeService petPurge;
     private final S3DeleteQueueService s3DeleteQueue;
+    private final io.bitpet.pet.repository.PetOwnerTransferHstRepository transferHistory;
 
     /** 탈퇴 처리 결과 — 로그·운영 확인용 */
     public record Result(int purged, int anonymized, int handedOver, int keeperReleased) {}
@@ -155,6 +156,8 @@ public class PetWithdrawalService {
         keeperRepository.flush();
         newOwner.promoteToOwner();
         petRepository.findById(petId).ifPresent(p -> p.transferOwnerTo(newOwner.getUserId()));
+        transferHistory.save(io.bitpet.pet.domain.PetOwnerTransferHst.handedOverOnWithdrawal(
+                petId, userId, newOwner.getUserId()));
         routineMaintenance.onKeeperAccessLost(userId, petId);
         log.info("Pet handed over on withdrawal: petId={}, from={}, to={}",
                 petId, userId, newOwner.getUserId());

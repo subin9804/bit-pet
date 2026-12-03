@@ -1,5 +1,6 @@
 package io.bitpet.notification.dto;
 
+import io.bitpet.notification.domain.RoutineAlertMode;
 import io.bitpet.notification.domain.UserNotificationPref;
 
 /**
@@ -11,16 +12,19 @@ import io.bitpet.notification.domain.UserNotificationPref;
  *
  * @param system    항상 true. 끌 수 없다는 걸 앱이 알 수 있도록 값도 같이 내린다
  * @param marketing 마케팅 수신 동의 여부. 이 값을 바꾸면 동의 이력에 행이 하나 쌓인다
+ * @param routineAlertMode 루틴 알림 울림 방식 (SOUND / VIBRATE / SILENT)
  */
 public record NotificationPrefResponse(
         boolean routine,
         boolean comment,
         boolean postLike,
         boolean system,
-        boolean marketing
+        boolean marketing,
+        RoutineAlertMode routineAlertMode
 ) {
     public static NotificationPrefResponse of(UserNotificationPref pref, boolean marketing) {
         return new NotificationPrefResponse(
-                pref.isRoutine(), pref.isComment(), pref.isPostLike(), true, marketing);
+                pref.isRoutine(), pref.isComment(), pref.isPostLike(), true, marketing,
+                pref.getRoutineAlertMode());
     }
 }

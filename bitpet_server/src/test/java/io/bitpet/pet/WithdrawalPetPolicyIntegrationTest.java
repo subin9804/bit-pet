@@ -164,6 +164,9 @@ class WithdrawalPetPolicyIntegrationTest extends IntegrationTestBase {
 
         assertThat(petRowCount(petId)).isEqualTo(1);
         assertThat(petRepository.findById(petId).orElseThrow().getUserId()).isEqualTo(keeper);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM pet_owner_transfer_hst WHERE pet_id = ?"
+                + " AND from_user_id = " + owner + " AND to_user_id = " + keeper + " AND reason = 'WITHDRAWAL'",
+                Integer.class, petId)).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM pet_keeper_rls WHERE pet_id = ? AND role = 'OWNER'"
                 + " AND user_id = " + keeper, petId)).isEqualTo(1);
         // 탈퇴자 사육자 행만 빠진다

@@ -47,11 +47,17 @@ public class DeviceTokenRls extends BaseTimeEntity {
     @Column(name = "device_info", length = 255)
     private String deviceInfo;
 
+    /** 앱이 루틴 알림을 직접 그릴 수 있는 버전인지 (V3). false 면 일반 푸시를 받는다. */
+    @Column(name = "alert_capable", nullable = false)
+    private boolean alertCapable;
+
     @Column(name = "last_used_at", nullable = false)
     private Instant lastUsedAt;
 
     @Builder
-    private DeviceTokenRls(Long userId, String deviceToken, DevicePlatform platform, String deviceInfo) {
+    private DeviceTokenRls(Long userId, String deviceToken, DevicePlatform platform, String deviceInfo,
+                           boolean alertCapable) {
+        this.alertCapable = alertCapable;
         this.userId      = userId;
         this.deviceToken = deviceToken;
         this.platform    = platform;
@@ -60,7 +66,8 @@ public class DeviceTokenRls extends BaseTimeEntity {
     }
 
     /** 재등록(로그인·토큰 갱신) 시 소유자·메타 갱신 */
-    public void refresh(Long userId, DevicePlatform platform, String deviceInfo) {
+    public void refresh(Long userId, DevicePlatform platform, String deviceInfo, boolean alertCapable) {
+        this.alertCapable = alertCapable;
         this.userId     = userId;
         this.platform   = platform;
         this.deviceInfo = deviceInfo != null ? deviceInfo : this.deviceInfo;

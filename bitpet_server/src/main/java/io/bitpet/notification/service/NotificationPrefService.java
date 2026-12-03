@@ -3,6 +3,7 @@ package io.bitpet.notification.service;
 import io.bitpet.auth.domain.AgreementType;
 import io.bitpet.auth.service.AgreementService;
 import io.bitpet.notification.domain.NotificationType;
+import io.bitpet.notification.domain.RoutineAlertMode;
 import io.bitpet.notification.domain.UserNotificationPref;
 import io.bitpet.notification.dto.NotificationPrefResponse;
 import io.bitpet.notification.dto.NotificationPrefUpdateRequest;
@@ -38,7 +39,7 @@ public class NotificationPrefService {
         // 기존 유저를 백필할 필요가 없다.
         UserNotificationPref pref = prefRepository.findById(userId)
                 .orElseGet(() -> prefRepository.save(UserNotificationPref.defaultsFor(userId)));
-        pref.update(req.routine(), req.comment(), req.postLike());
+        pref.update(req.routine(), req.comment(), req.postLike(), req.routineAlertMode());
 
         if (req.marketing() != null) {
             agreementService.changeOptionalAgreement(
@@ -57,5 +58,13 @@ public class NotificationPrefService {
         return prefRepository.findById(userId)
                 .map(p -> p.allows(type))
                 .orElse(true);
+    }
+
+    /** 루틴 알림 울림 방식. 행이 없으면 기본값(무음). */
+    @Transactional(readOnly = true)
+    public RoutineAlertMode routineAlertMode(Long userId) {
+        return prefRepository.findById(userId)
+                .map(UserNotificationPref::getRoutineAlertMode)
+                .orElse(RoutineAlertMode.SILENT);
     }
 }

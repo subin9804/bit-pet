@@ -1,3 +1,5 @@
+import 'dart:io' show Platform;
+
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +7,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_chip.dart';
 import '../../../core/widgets/empty_state.dart';
 import '../../../core/widgets/toast_message.dart';
 import '../../my/presentation/widgets/menu_group.dart';
+import '../data/models/notification_models.dart';
 import '../providers/notification_provider.dart';
 
 /// 알림 설정 — 종류별 수신 토글.
@@ -111,6 +115,12 @@ class _NotificationSettingsScreenState
                 value: pref.routine,
                 onChanged: (v) => _toggle(() => notifier.setRoutine(v)),
               ),
+              // 울림 방식은 앱이 알림을 직접 그리는 Android 만 (iOS 는 일반 푸시)
+              if (pref.routine && !Platform.isIOS)
+                _AlertModeRow(
+                  value: pref.routineAlertMode,
+                  onChanged: (m) => _toggle(() => notifier.setRoutineAlertMode(m)),
+                ),
             ]),
 
             const MenuGroupTitle('커뮤니티'),
@@ -159,6 +169,58 @@ class _NotificationSettingsScreenState
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
+
+/// 루틴 알림 울림 방식 (2026-12-03). 벨소리·진동은 알림을 누르거나 밀 때까지 반복해서 울린다.
+class _AlertModeRow extends StatelessWidget {
+  final RoutineAlertMode value;
+  final ValueChanged<RoutineAlertMode> onChanged;
+
+  const _AlertModeRow({required this.value, required this.onChanged});
+
+  static String _caption(RoutineAlertMode m) => switch (m) {
+        RoutineAlertMode.sound => '알림을 끌 때까지 알람 소리가 울려요. 무음 모드에서도 들려요',
+        RoutineAlertMode.vibrate => '알림을 끌 때까지 진동이 울려요',
+        RoutineAlertMode.silent => '소리·진동 없이 화면에만 떠요',
+      };
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, AppSpacing.lg),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const Icon(Icons.notifications_active_outlined, size: 20, color: AppColors.ink2),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('울림 방식', style: AppTextStyles.body),
+                  const SizedBox(height: AppSpacing.md),
+                  Row(
+                    children: [
+                      for (final m in RoutineAlertMode.values) ...[
+                        if (m != RoutineAlertMode.values.first) const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: AppChip(
+                            label: m.label,
+                            selected: m == value,
+                            centered: true,
+                            onTap: m == value ? null : () => onChanged(m),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  Text(_caption(value), style: AppTextStyles.caption),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+}
 
 class _ToggleRow extends StatelessWidget {
   final IconData icon;

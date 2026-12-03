@@ -15,11 +15,14 @@ class DeviceTokenRepository {
     required String deviceToken,
     required String platform, // ANDROID / IOS
     String? deviceInfo,
+    bool alertCapable = false,
   }) async {
     await _dio.post('/device-tokens', data: {
       'deviceToken': deviceToken,
       'platform': platform,
       if (deviceInfo != null) 'deviceInfo': deviceInfo,
+      // 루틴 알림을 이 앱이 직접 그린다(울림 방식). 서버는 이 기기에 data-only 로 보낸다
+      'alertCapable': alertCapable,
     });
   }
 

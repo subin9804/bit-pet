@@ -123,7 +123,19 @@ public class PostService {
      * 있으면 그 id 보다 오래된 일반 글만. 자세한 이유는 {@link PostMstRepository} 주석.
      */
     public PostFeedResponse listPosts(Long userId, Long categoryId, Long cursor, int size) {
+        return listPosts(userId, categoryId, cursor, size, null);
+    }
+
+    /** 검색어 최대 길이. 넘으면 잘라서 쓴다 (에러로 막을 만한 입력이 아니다) */
+    static final int SEARCH_MAX_LENGTH = 50;
+
+    /**
+     * 피드 + 검색 (2026-12-03). {@code q} 가 비어 있지 않으면 제목·본문에 그 글자가 든 글만,
+     * 고정 글 구분 없이 id 순으로 내린다. 커서·hasMore 규칙은 피드와 같다.
+     */
+    public PostFeedResponse listPosts(Long userId, Long categoryId, Long cursor, int size, String q) {
         int limit = Math.clamp(size, 1, FEED_MAX_SIZE);
+        String pattern = searchPattern(q);
         // 쿼리를 한 벌로 줄이려고 제외 조건을 항상 건다. 비었으면 걸리지 않는 센티널(-1).
         Set<Long> hiddenSet = blockService.hiddenUserIds(userId);
         Collection<Long> hidden = hiddenSet.isEmpty() ? List.of(-1L) : hiddenSet;
@@ -137,15 +149,25 @@ public class PostService {
             // 카테고리를 콕 집어 들어오는 경로. 어린이 게시판이면 여기서 403 이다 —
             // 목록을 빈 페이지로 내려주면 "글이 없는 게시판"처럼 보여 오해를 만든다.
             kidsBoardPolicy.assertCanRead(userId, categoryId);
-            pinned = cursor == null
-                    ? postRepository.findPinnedInCategory(categoryId, hidden) : List.of();
-            rows = postRepository.findFeedInCategoryBefore(before, categoryId, hidden, fetch);
+            if (pattern != null) {
+                pinned = List.of();
+                rows = postRepository.searchInCategoryBefore(before, pattern, categoryId, hidden, fetch);
+            } else {
+                pinned = cursor == null
+                        ? postRepository.findPinnedInCategory(categoryId, hidden) : List.of();
+                rows = postRepository.findFeedInCategoryBefore(before, categoryId, hidden, fetch);
+            }
         } else {
             // 전체 피드. 아동이 아니면 어린이 게시판 글이 섞이지 않는다 (V12).
             Long excluded = kidsBoardPolicy.excludedCategoryIdFor(userId);
             long excludeId = excluded == null ? -1L : excluded;
-            pinned = cursor == null ? postRepository.findPinned(excludeId, hidden) : List.of();
-            rows = postRepository.findFeedBefore(before, excludeId, hidden, fetch);
+            if (pattern != null) {
+                pinned = List.of();
+                rows = postRepository.searchBefore(before, pattern, excludeId, hidden, fetch);
+            } else {
+                pinned = cursor == null ? postRepository.findPinned(excludeId, hidden) : List.of();
+                rows = postRepository.findFeedBefore(before, excludeId, hidden, fetch);
+            }
         }
 
         boolean hasMore = rows.size() > limit;
@@ -156,6 +178,17 @@ public class PostService {
         all.addAll(pinned);
         all.addAll(pageRows);
         return new PostFeedResponse(toSummaries(userId, all), nextCursor, hasMore);
+    }
+
+    /** 공백만이면 null(검색 아님). 소문자로 맞추고 LIKE 특수문자(! % _)는 글자 그대로 찾게 '!' 로 이스케이프 */
+    static String searchPattern(String q) {
+        if (q == null) return null;
+        String t = q.strip();
+        if (t.isEmpty()) return null;
+        if (t.length() > SEARCH_MAX_LENGTH) t = t.substring(0, SEARCH_MAX_LENGTH);
+        String escaped = t.toLowerCase(java.util.Locale.ROOT)
+                .replace("!", "!!").replace("%", "!%").replace("_", "!_");
+        return "%" + escaped + "%";
     }
 
     public Page<PostSummaryResponse> listMyPosts(Long userId, Pageable pageable) {

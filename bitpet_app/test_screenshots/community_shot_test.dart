@@ -1,3 +1,4 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:bitpet_app/features/community/data/models/post_models.dart';
 import 'package:bitpet_app/features/community/data/post_repository.dart';
@@ -45,6 +46,39 @@ void main() {
       postRepositoryProvider.overrideWithValue(
           FakePostRepo(categories: _cats, feed: _feed)),
     ]);
+  });
+
+  testWidgets('커뮤니티 피드 — 제목·내용 검색', (t) async {
+    final feed = [
+      ..._feed,
+      _post(7, 2, '온도 질문', '초보집사', content: '레오파드 게코 핫존 몇 도가 적당할까요?',
+          ago: const Duration(days: 1, hours: 3)),
+    ];
+    await shot(t, 'community_feed_search', const CommunityFeedScreen(), overrides: [
+      ...loggedIn(),
+      postRepositoryProvider.overrideWithValue(
+          FakePostRepo(categories: _cats, feed: feed)),
+    ], before: (t) async {
+      await t.tap(find.byTooltip('검색'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), '레오파드');
+      await t.pump(const Duration(milliseconds: 350));   // 디바운스
+      await t.pumpAndSettle();
+    });
+  });
+
+  testWidgets('커뮤니티 피드 — 검색 결과 없음', (t) async {
+    await shot(t, 'community_feed_search_empty', const CommunityFeedScreen(), overrides: [
+      ...loggedIn(),
+      postRepositoryProvider.overrideWithValue(
+          FakePostRepo(categories: _cats, feed: _feed)),
+    ], before: (t) async {
+      await t.tap(find.byTooltip('검색'));
+      await t.pumpAndSettle();
+      await t.enterText(find.byType(TextField), '없는말');
+      await t.pump(const Duration(milliseconds: 350));
+      await t.pumpAndSettle();
+    });
   });
 
   testWidgets('글 상세 — 댓글 없음', (t) async {

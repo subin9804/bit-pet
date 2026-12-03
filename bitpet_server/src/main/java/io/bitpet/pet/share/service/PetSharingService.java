@@ -51,6 +51,7 @@ public class PetSharingService {
     private final RoutineMaintenanceService routineMaintenance;
     private final ShareCodeGenerator shareCodeGenerator;
     private final io.bitpet.pet.share.repository.PetAutoShareRlsRepository autoShareRepository;
+    private final io.bitpet.pet.repository.PetOwnerTransferHstRepository transferHistory;
 
     // -------------------------------------------------------------------------
     // 보호자 → 자녀 일괄 공유 (2026-11-18)
@@ -478,6 +479,9 @@ public class PetSharingService {
 
         // 비정규화된 소유자 포인터 동기화
         pet.transferOwnerTo(newOwnerUserId);
+        // 이력 (V3) — 초대 행은 개체 삭제·탈퇴 때 지워지므로 따로 남긴다
+        transferHistory.save(io.bitpet.pet.domain.PetOwnerTransferHst.transferred(
+                petId, oldOwnerUserId, newOwnerUserId, acceptedInvitationId));
         // 새 주인이 자동 공유를 켜 둔 사람에게도 붙는다 — 그 사람에겐 새로 생긴 개체다
         petKeeper.applyAutoShare(petId, newOwnerUserId);
     }

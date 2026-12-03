@@ -14,12 +14,28 @@ enum NotificationStatus { PENDING, SENT, FAILED, READ, SKIPPED }
 ///
 /// 화면에는 한 목록이지만 저장 위치가 셋으로 갈린다 — 종류별 토글은 알림 설정 테이블,
 /// [system]은 끌 수 없는 상수, [marketing]은 약관 동의 이력이다.
+/// 루틴 알림 울림 방식 (2026-12-03). 서버 RoutineAlertMode 와 같은 값.
+enum RoutineAlertMode {
+  sound('SOUND', '벨소리'),
+  vibrate('VIBRATE', '진동'),
+  silent('SILENT', '무음');
+
+  final String code;
+  final String label;
+  const RoutineAlertMode(this.code, this.label);
+
+  /// 모르는 값·구버전 서버는 기본값(무음)
+  static RoutineAlertMode fromCode(String? code) =>
+      values.firstWhere((m) => m.code == code, orElse: () => silent);
+}
+
 class NotificationPref {
   final bool routine;
   final bool comment;
   final bool postLike;
   final bool system; // 항상 true. 끌 수 없다
   final bool marketing;
+  final RoutineAlertMode routineAlertMode;
 
   const NotificationPref({
     required this.routine,
@@ -27,6 +43,7 @@ class NotificationPref {
     required this.postLike,
     required this.system,
     required this.marketing,
+    this.routineAlertMode = RoutineAlertMode.silent,
   });
 
   factory NotificationPref.fromJson(Map<String, dynamic> json) => NotificationPref(
@@ -35,6 +52,7 @@ class NotificationPref {
         postLike: json['postLike'] as bool? ?? true,
         system: json['system'] as bool? ?? true,
         marketing: json['marketing'] as bool? ?? false,
+        routineAlertMode: RoutineAlertMode.fromCode(json['routineAlertMode'] as String?),
       );
 }
 

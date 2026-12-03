@@ -36,7 +36,7 @@ class WithdrawalPersonalDataIntegrationTest extends IntegrationTestBase {
         Long userId = authService.signup(new SignupRequest(
                 email, "Passw0rd!23", nickname, null, true, true, true, null, false, null)).id();
         deviceTokenService.register(userId,
-                new DeviceTokenRegisterRequest("token-scrub-" + n, DevicePlatform.ANDROID, null));
+                new DeviceTokenRegisterRequest("token-scrub-" + n, DevicePlatform.ANDROID, null, null));
 
         authService.withdraw(userId, true);
 

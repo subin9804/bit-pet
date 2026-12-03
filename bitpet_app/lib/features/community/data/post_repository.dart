@@ -52,10 +52,13 @@ class PostRepository {
   }
 
   // ── 피드 (페이지네이션 / 공지 상단 고정) ─────────────────────────────
-  Future<FeedPage> getFeed({int? categoryId, int? cursor, int size = 20}) async {
+  /// [q] 가 있으면 제목·본문 검색 (2026-12-03). 고정 글도 일반 글처럼 id 순으로 섞인다.
+  Future<FeedPage> getFeed(
+      {int? categoryId, int? cursor, int size = 20, String? q}) async {
     final res = await _dio.get('/posts', queryParameters: {
       'categoryId': ?categoryId,
       'cursor': ?cursor,
+      'q': ?q,
       'size': size,
     });
     final apiRes = ApiResponse.fromJson(

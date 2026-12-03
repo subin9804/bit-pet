@@ -53,6 +53,31 @@ public interface PostMstRepository extends JpaRepository<PostMst, Long> {
                                            @Param("hiddenUserIds") Collection<Long> hiddenUserIds,
                                            Pageable pageable);
 
+    // ── 검색 (제목+본문, 2026-12-03) ─────────────────────────────────────────
+    // 고정 글도 일반 글과 같이 id 순으로 섞인다(검색 결과에서 공지를 위로 올리지 않는다).
+    // 운영자가 가린 글은 뺀다 — 응답에선 내용이 치환되는데 가려진 원문으로 걸리면 내용이 새어 나간다.
+    // :pattern 은 서비스가 소문자 + LIKE 이스케이프(!)까지 해서 넘긴다.
+
+    @Query("SELECT p FROM PostMst p WHERE p.id < :cursor AND p.blindedAt IS NULL "
+            + "AND p.categoryId <> :excludeCategoryId AND p.userId NOT IN :hiddenUserIds "
+            + "AND (LOWER(p.title) LIKE :pattern ESCAPE '!' OR LOWER(p.content) LIKE :pattern ESCAPE '!') "
+            + "ORDER BY p.id DESC")
+    List<PostMst> searchBefore(@Param("cursor") Long cursor,
+                               @Param("pattern") String pattern,
+                               @Param("excludeCategoryId") Long excludeCategoryId,
+                               @Param("hiddenUserIds") Collection<Long> hiddenUserIds,
+                               Pageable pageable);
+
+    @Query("SELECT p FROM PostMst p WHERE p.id < :cursor AND p.blindedAt IS NULL "
+            + "AND p.categoryId = :categoryId AND p.userId NOT IN :hiddenUserIds "
+            + "AND (LOWER(p.title) LIKE :pattern ESCAPE '!' OR LOWER(p.content) LIKE :pattern ESCAPE '!') "
+            + "ORDER BY p.id DESC")
+    List<PostMst> searchInCategoryBefore(@Param("cursor") Long cursor,
+                                         @Param("pattern") String pattern,
+                                         @Param("categoryId") Long categoryId,
+                                         @Param("hiddenUserIds") Collection<Long> hiddenUserIds,
+                                         Pageable pageable);
+
     Page<PostMst> findByUserId(Long userId, Pageable pageable);
 
     // 남의 프로필 > 작성한 글. 성인에게는 어린이 게시판 글을 뺀다 (제외할 게 없으면 -1 센티널).
