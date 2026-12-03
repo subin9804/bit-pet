@@ -775,6 +775,7 @@ class MockNotificationRepository extends NotificationRepository {
     bool? comment,
     bool? postLike,
     bool? marketing,
+    RoutineAlertMode? routineAlertMode,
   }) async {
     _pref = NotificationPref(
       routine: routine ?? _pref.routine,
@@ -782,6 +783,7 @@ class MockNotificationRepository extends NotificationRepository {
       postLike: postLike ?? _pref.postLike,
       system: true,
       marketing: marketing ?? _pref.marketing,
+      routineAlertMode: routineAlertMode ?? _pref.routineAlertMode,
     );
     return _pref;
   }
@@ -835,10 +837,16 @@ class MockPostRepository extends PostRepository {
       List.from(_mockCategories);
 
   @override
-  Future<FeedPage> getFeed({int? categoryId, int? cursor, int size = 20}) async {
-    final items = categoryId == null
-        ? List<Post>.from(_mockPosts)
-        : _mockPosts.where((p) => p.categoryId == categoryId).toList();
+  Future<FeedPage> getFeed(
+      {int? categoryId, int? cursor, int size = 20, String? q}) async {
+    final needle = q?.toLowerCase();
+    final items = _mockPosts
+        .where((p) => categoryId == null || p.categoryId == categoryId)
+        .where((p) =>
+            needle == null ||
+            p.title.toLowerCase().contains(needle) ||
+            p.content.toLowerCase().contains(needle))
+        .toList();
     return FeedPage(items: cursor == null ? items : const [], nextCursor: null);
   }
 
