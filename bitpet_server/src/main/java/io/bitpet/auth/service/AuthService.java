@@ -67,6 +67,7 @@ public class AuthService {
     private final UserOAuthRlsRepository userOAuthRlsRepository;
     private final DeviceTokenRlsRepository deviceTokenRepository;
     private final InquiryDtlRepository inquiryRepository;
+    private final io.bitpet.pet.share.repository.PetAutoShareRlsRepository autoShareRepository;
     private final OAuthAccountService oAuthAccountService;
     private final AppleIdTokenVerifier appleIdTokenVerifier;
     private final AppleTokenClient appleTokenClient;
@@ -382,6 +383,8 @@ public class AuthService {
         deviceTokenRepository.deleteAll(deviceTokenRepository.findByUserId(userId));
         // 문의 본문은 자유 입력이라 개인정보가 섞일 수 있다. 답장도 안 하니 남겨둘 이유가 없다.
         inquiryRepository.deleteAllByUserId(userId);
+        // 새 개체 자동 공유 — 내가 켠 것도, 남이 나에게 켠 것도 (user_mst 는 소프트 삭제라 FK CASCADE 가 안 돈다)
+        autoShareRepository.deleteAllInvolving(userId);
         refreshTokenStore.delete(userId);
         log.info("User withdrew: id={}, deletedAt={}, pets={}", userId, user.getDeletedAt(), petResult);
     }

@@ -132,6 +132,25 @@ public class PetShareController {
         return ApiResponse.ok(sharingService.listSent(principal.userId(), petId));
     }
 
+    // --- 함께 키우는 사람 · 새 개체 자동 공유 (2026-12-03) ---
+
+    @Operation(summary = "함께 키우는 사람 목록 (내 개체를 공유받은 사람 + 자동 공유 여부)")
+    @GetMapping("/share/partners")
+    public ApiResponse<List<io.bitpet.pet.share.dto.SharePartnerResponse>> partners(
+            @AuthenticationPrincipal AuthPrincipal principal) {
+        return ApiResponse.ok(sharingService.listPartners(principal.userId()));
+    }
+
+    @Operation(summary = "새 개체 자동 공유 켜기·끄기")
+    @org.springframework.web.bind.annotation.PutMapping("/share/partners/{targetUserId}/auto-share")
+    public ApiResponse<Void> setAutoShare(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable Long targetUserId,
+            @jakarta.validation.Valid @RequestBody io.bitpet.pet.share.dto.AutoShareRequest req) {
+        sharingService.setAutoShare(principal.userId(), targetUserId, req.enabled());
+        return ApiResponse.ok();
+    }
+
     @Operation(summary = "개체 사육자(공유 멤버) 목록")
     @GetMapping("/{petId}/keepers")
     public ApiResponse<List<KeeperResponse>> keepers(

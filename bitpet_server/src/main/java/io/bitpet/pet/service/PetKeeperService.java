@@ -37,6 +37,7 @@ public class PetKeeperService {
 
     private final PetMstRepository petRepository;
     private final PetKeeperRlsRepository keeperRepository;
+    private final io.bitpet.pet.share.repository.PetAutoShareRlsRepository autoShareRepository;
 
     /** 사육자(OWNER/KEEPER) 검증 후 개체 반환. 아니면 PET_ACCESS_DENIED */
     public PetMst assertKeeper(Long userId, Long petId) {
@@ -137,10 +138,28 @@ public class PetKeeperService {
         }
     }
 
-    /** 개체 생성 시 소유자 등록 */
+    /**
+     * 개체 생성 시 소유자 등록 — 일반 등록·알 부화 등록 둘 다 여기를 지난다.
+     * 소유자가 '새 개체도 자동으로 공유'를 켜 둔 사람이 있으면 같이 붙인다.
+     */
     @Transactional
     public void registerOwner(Long petId, Long userId) {
         keeperRepository.save(PetKeeperRls.of(petId, userId, PetKeeperRole.OWNER, topSortOrder(userId)));
+        applyAutoShare(petId, userId);
+    }
+
+    /**
+     * 새 개체 자동 공유 (V2, 2026-12-03). 소유자가 켜 둔 상대를 KEEPER 로 붙인다 — 초대·수락 없이.
+     * 켤 때 이미 함께 키우는 사람인지 확인했으므로 여기선 다시 묻지 않는다. 이미 사육자면 건너뛴다.
+     * 분양으로 개체를 받은 경우에도 부른다 (그 사람에게 '새로 생긴 개체'인 건 같다).
+     */
+    @Transactional
+    public void applyAutoShare(Long petId, Long ownerUserId) {
+        for (var r : autoShareRepository.findAllByOwnerUserId(ownerUserId)) {
+            if (!keeperRepository.existsByIdPetIdAndIdUserId(petId, r.getTargetUserId())) {
+                registerKeeper(petId, r.getTargetUserId());
+            }
+        }
     }
 
     /** 공유 수락 시 사육자(KEEPER) 등록 */

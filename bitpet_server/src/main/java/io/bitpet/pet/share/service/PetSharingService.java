@@ -50,6 +50,7 @@ public class PetSharingService {
     private final PetKeeperService petKeeper;
     private final RoutineMaintenanceService routineMaintenance;
     private final ShareCodeGenerator shareCodeGenerator;
+    private final io.bitpet.pet.share.repository.PetAutoShareRlsRepository autoShareRepository;
 
     // -------------------------------------------------------------------------
     // 보호자 → 자녀 일괄 공유 (2026-11-18)
@@ -69,7 +70,7 @@ public class PetSharingService {
      */
     @Transactional
     public int shareAllOwnedTo(Long ownerUserId, Long targetUserId) {
-        Set<Long> owned = petKeeper.ownedPetIds(ownerUserId);
+        Set<Long> owned = aliveOwnedPetIds(ownerUserId);
         // 소유 행은 남아 있어도 삭제된 개체(@SQLRestriction 으로 안 읽힘)는 뺀다
         Set<Long> alive = new LinkedHashSet<>();
         // 이별한 개체도 뺀다 — 새 공유는 안 되고, 이미 공유된 건 그대로 둔다 (invite 와 같은 규칙)
@@ -339,6 +340,10 @@ public class PetSharingService {
         keeperRepository.deleteByIdPetIdAndIdUserId(petId, keeperUserId);
         // 내보낸 사육자의 루틴에서 이 개체 연결 제거 + 활성 재계산
         routineMaintenance.onKeeperAccessLost(keeperUserId, petId);
+        // 더 이상 함께 키우는 개체가 없으면 자동 공유도 끝
+        if (sharedPetIds(ownerUserId, keeperUserId).isEmpty()) {
+            autoShareRepository.deletePair(ownerUserId, keeperUserId);
+        }
     }
 
     /** 내가 공유받은 개체에서 스스로 나가기 (KEEPER 자진 해제) */
@@ -350,8 +355,78 @@ public class PetSharingService {
             // 소유자는 나갈 수 없음 (입분양/삭제로만)
             throw new BusinessException(ErrorCode.SHARE_INVITATION_FORBIDDEN);
         }
+        // 소유자는 지우기 전에 잡아 둔다 (자동 공유 해제용)
+        Long ownerUserId = keeperRepository.findOwner(petId).map(PetKeeperRls::getUserId).orElse(null);
         keeperRepository.deleteByIdPetIdAndIdUserId(petId, userId);
         routineMaintenance.onKeeperAccessLost(userId, petId);
+        // 스스로 나갔다는 건 그 사람 개체를 그만 받겠다는 뜻 — 자동 공유를 끈다.
+        // 안 끄면 나간 다음 새 개체가 또 붙어 '나가기'가 무력해진다
+        if (ownerUserId != null) autoShareRepository.deletePair(ownerUserId, userId);
+    }
+
+    // -------------------------------------------------------------------------
+    // 함께 키우는 사람 · 새 개체 자동 공유 (V2, 2026-12-03)
+    // -------------------------------------------------------------------------
+
+    /**
+     * 내 개체를 하나 이상 공유받은 사람 목록 (+ 자동 공유 여부). 먼저 공유받은 사람이 위.
+     * 공유받은 개체가 없어진 자동 공유 상대도 보인다 — 켜 둔 걸 끌 수 있어야 해서.
+     */
+    public List<io.bitpet.pet.share.dto.SharePartnerResponse> listPartners(Long ownerUserId) {
+        Map<Long, Integer> counts = new LinkedHashMap<>();
+        Map<Long, java.time.Instant> firstJoined = new java.util.HashMap<>();
+        for (Long petId : aliveOwnedPetIds(ownerUserId)) {
+            for (PetKeeperRls k : keeperRepository.findKeepers(petId)) {
+                counts.merge(k.getUserId(), 1, Integer::sum);
+                firstJoined.merge(k.getUserId(), k.getJoinedAt(), (a, b) -> a.isBefore(b) ? a : b);
+            }
+        }
+        Set<Long> auto = new LinkedHashSet<>();
+        autoShareRepository.findAllByOwnerUserId(ownerUserId).forEach(r -> auto.add(r.getTargetUserId()));
+        auto.forEach(id -> counts.putIfAbsent(id, 0));
+
+        List<Long> order = new ArrayList<>(counts.keySet());
+        order.sort(java.util.Comparator.comparing(
+                id -> firstJoined.getOrDefault(id, java.time.Instant.MAX)));
+        List<io.bitpet.pet.share.dto.SharePartnerResponse> out = new ArrayList<>();
+        for (Long uid : order) {
+            userRepository.findById(uid).ifPresent(u -> out.add(new io.bitpet.pet.share.dto.SharePartnerResponse(
+                    uid, u.getName(), u.getProfileImageUrl(), counts.get(uid), auto.contains(uid))));
+        }
+        return out;
+    }
+
+    /**
+     * 새 개체 자동 공유 켜기·끄기. 켤 때는 지금 내 개체를 하나라도 함께 키우는 사람이어야 한다 —
+     * 아무에게나 개체를 밀어 넣을 수 없게 (그 사람은 이미 한 번 공유를 받아들였다).
+     * 켜도 <b>지금 있는 개체는 건드리지 않는다</b> — 이후에 생기는 개체부터.
+     */
+    @Transactional
+    public void setAutoShare(Long ownerUserId, Long targetUserId, boolean enabled) {
+        if (!enabled) {
+            autoShareRepository.deletePair(ownerUserId, targetUserId);
+            return;
+        }
+        if (autoShareRepository.existsByOwnerUserIdAndTargetUserId(ownerUserId, targetUserId)) return;
+        if (sharedPetIds(ownerUserId, targetUserId).isEmpty()) {
+            throw new BusinessException(ErrorCode.SHARE_AUTO_NOT_PARTNER);
+        }
+        autoShareRepository.save(io.bitpet.pet.share.domain.PetAutoShareRls.of(ownerUserId, targetUserId));
+    }
+
+    /** 내가 소유한 개체 중 삭제되지 않은 것 — 키퍼 행은 개체를 지워도 남는다 (@SQLRestriction 으로 거른다) */
+    private Set<Long> aliveOwnedPetIds(Long ownerUserId) {
+        Set<Long> alive = new LinkedHashSet<>();
+        petRepository.findAllById(petKeeper.ownedPetIds(ownerUserId)).forEach(p -> alive.add(p.getId()));
+        return alive;
+    }
+
+    /** 내가 소유한 개체 중 target 이 KEEPER 로 붙어 있는 것 */
+    private List<Long> sharedPetIds(Long ownerUserId, Long targetUserId) {
+        Set<Long> owned = aliveOwnedPetIds(ownerUserId);
+        return keeperRepository.findPetIdsByUserId(targetUserId).stream()
+                .filter(owned::contains)
+                .toList();
     }
 
     // -------------------------------------------------------------------------
@@ -403,6 +478,8 @@ public class PetSharingService {
 
         // 비정규화된 소유자 포인터 동기화
         pet.transferOwnerTo(newOwnerUserId);
+        // 새 주인이 자동 공유를 켜 둔 사람에게도 붙는다 — 그 사람에겐 새로 생긴 개체다
+        petKeeper.applyAutoShare(petId, newOwnerUserId);
     }
 
     // -------------------------------------------------------------------------
