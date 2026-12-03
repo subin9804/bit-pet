@@ -725,9 +725,12 @@ class _PetGridState extends ConsumerState<_PetGrid> {
       final cellW =
           (constraints.maxWidth - pad * 2 - gap * (cols - 1)) / cols;
       final scaler = MediaQuery.textScalerOf(context);
+      // 태블릿은 칸이 폰의 1.6~2배로 커지는데 사진 배지·이름·종이 폰 크기 그대로라
+      // 빈 카드처럼 보였다 (2026-12-02). 칸 폭에 맞춰 함께 키운다 — 폰(칸 ~110~125)은 1.
+      final k = (cellW / 130).clamp(1.0, 1.8);
       // 이름 15px · 종 13px, 둘 다 줄높이 1.5 (AppTextStyles). 끝의 +2 는 반올림 여유
-      final infoH = AppSpacing.sm * 2 +
-          scaler.scale(15) * 1.5 + 2 + scaler.scale(13) * 1.5 + 2;
+      final infoH = AppSpacing.sm * k * 2 +
+          scaler.scale(15 * k) * 1.5 + 2 + scaler.scale(13 * k) * 1.5 + 2;
       final cellH = cellW + infoH;
 
       return GridView(
@@ -745,15 +748,15 @@ class _PetGridState extends ConsumerState<_PetGrid> {
             KeyedSubtree(
               key: ValueKey(pet.id),
               child: widget.canReorder
-                  ? _draggableCell(pet, Size(cellW, cellH))
-                  : _PetCard(pet: pet, canReorder: false),
+                  ? _draggableCell(pet, Size(cellW, cellH), k)
+                  : _PetCard(pet: pet, canReorder: false, scale: k),
             ),
         ],
       );
     });
   }
 
-  Widget _draggableCell(Pet pet, Size size) {
+  Widget _draggableCell(Pet pet, Size size, double k) {
     return DragTarget<int>(
       onWillAcceptWithDetails: (d) {
         _hover(d.data, pet.id);
@@ -770,15 +773,15 @@ class _PetGridState extends ConsumerState<_PetGrid> {
             type: MaterialType.transparency,
             child: Transform.scale(
               scale: 1.05,
-              child: _PetCard(pet: pet, canReorder: true),
+              child: _PetCard(pet: pet, canReorder: true, scale: k),
             ),
           ),
         ),
         childWhenDragging: Opacity(
           opacity: 0.3,
-          child: _PetCard(pet: pet, canReorder: true),
+          child: _PetCard(pet: pet, canReorder: true, scale: k),
         ),
-        child: _PetCard(pet: pet, canReorder: true),
+        child: _PetCard(pet: pet, canReorder: true, scale: k),
       ),
     );
   }
@@ -790,7 +793,10 @@ class _PetCard extends ConsumerWidget {
   /// true 면 길게 누르기를 바깥 [LongPressDraggable] 이 가져간다.
   /// false 면 (필터·검색 중) 길게 눌렀을 때 이유만 알린다. 선택 모드에선 아무 일도 없다.
   final bool canReorder;
-  const _PetCard({required this.pet, required this.canReorder});
+
+  /// 칸 크기에 따른 배율(_PetGrid). 폰은 1, 태블릿에서 커진다.
+  final double scale;
+  const _PetCard({required this.pet, required this.canReorder, this.scale = 1});
 
   Color get _bgColor {
     // 개체 지정색은 걷어냈다 — 저장된 hex 를 그대로 칠하던 자리다.
@@ -854,22 +860,22 @@ class _PetCard extends ConsumerWidget {
                   ),
                   if (selecting && !locked)
                     Positioned(
-                      top: 8,
-                      left: 8,
-                      child: _CheckBadge(selected: selected),
+                      top: 8 * scale,
+                      left: 8 * scale,
+                      child: _CheckBadge(selected: selected, size: 22 * scale),
                     ),
                   Positioned(
-                    top: 8,
-                    right: 8,
+                    top: 8 * scale,
+                    right: 8 * scale,
                     child: Container(
-                      width: 22,
-                      height: 22,
+                      width: 22 * scale,
+                      height: 22 * scale,
                       decoration: BoxDecoration(
                         color: AppColors.surface.withValues(alpha: 0.85),
                         shape: BoxShape.circle,
                       ),
                       child: Center(
-                        child: SexIcon.fromCode(pet.gender, size: 13),
+                        child: SexIcon.fromCode(pet.gender, size: 13 * scale),
                       ),
                     ),
                   ),
@@ -877,7 +883,7 @@ class _PetCard extends ConsumerWidget {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.all(AppSpacing.sm),
+              padding: EdgeInsets.all(AppSpacing.sm * scale),
               // ⚠️ 여기서 overflow 가 났었다 — 정보칸을 카드 높이의 4/10 로 **고정**해 두고
               // 이름·종·체중을 쌓았더니, OS 글자 크기를 키운 사람(textScaler > 1)에게
               // 넘쳤다. 지금은 정보칸이 글자 높이만큼 잡히고 사진이 나머지를 먹는다.
@@ -885,10 +891,11 @@ class _PetCard extends ConsumerWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  _PetName(pet: pet),
+                  _PetName(pet: pet, scale: scale),
                   const SizedBox(height: 2),
                   Text(pet.speciesName,
-                      style: AppTextStyles.caption,
+                      style: AppTextStyles.caption.copyWith(
+                          fontSize: (AppTextStyles.caption.fontSize ?? 13) * scale),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis),
                 ],
@@ -906,14 +913,15 @@ class _PetCard extends ConsumerWidget {
   // 뱀만 키우는 사람의 목록이 통째로 거짓말을 한다.
   Widget _spriteIcon() => Center(
       child: AppIcon(AppIcons.species(pet.speciesSubcategory),
-          size: 36, color: AppColors.ink.withValues(alpha: 0.3)));
+          size: 36 * scale, color: AppColors.ink.withValues(alpha: 0.3)));
 }
 
 /// 개체 이름 — 이별한 개체는 이름 뒤에 🌈 (상세 화면 프로필 배지와 같은 표식).
 /// 목록 맨 아래로 내려가긴 하지만, 그것만으론 훑어볼 때 알아채기 어렵다.
 class _PetName extends StatelessWidget {
   final Pet pet;
-  const _PetName({required this.pet});
+  final double scale;
+  const _PetName({required this.pet, this.scale = 1});
 
   @override
   Widget build(BuildContext context) {
@@ -921,7 +929,8 @@ class _PetName extends StatelessWidget {
       children: [
         Flexible(
           child: Text(pet.name,
-              style: AppTextStyles.bodyBold,
+              style: AppTextStyles.bodyBold.copyWith(
+                  fontSize: (AppTextStyles.bodyBold.fontSize ?? 15) * scale),
               maxLines: 1,
               overflow: TextOverflow.ellipsis),
         ),
@@ -937,13 +946,14 @@ class _PetName extends StatelessWidget {
 /// 선택 모드 체크 배지
 class _CheckBadge extends StatelessWidget {
   final bool selected;
-  const _CheckBadge({required this.selected});
+  final double size;
+  const _CheckBadge({required this.selected, this.size = 22});
 
   @override
   Widget build(BuildContext context) {
     return Container(
-      width: 22,
-      height: 22,
+      width: size,
+      height: size,
       decoration: BoxDecoration(
         color: selected
             ? AppColors.brandAction
@@ -954,7 +964,7 @@ class _CheckBadge extends StatelessWidget {
             width: 1.5),
       ),
       child: selected
-          ? const Icon(Icons.check, size: AppIconSize.sm, color: AppColors.bg)
+          ? Icon(Icons.check, size: AppIconSize.sm * size / 22, color: AppColors.bg)
           : null,
     );
   }

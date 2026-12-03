@@ -36,6 +36,11 @@ class AppNetworkImage extends StatelessWidget {
     this.placeholder,
   });
 
+  /// 스크린샷 하네스(test_screenshots)가 네트워크 대신 로컬 사진을 그리게 하는 자리.
+  /// 테스트 환경에선 사진 캐시(sqflite)가 돌지 않아 모든 사진이 대체 그림으로 나온다.
+  /// 앱에서는 늘 null 이다.
+  static ImageProvider Function(String url)? debugImageOverride;
+
   /// 쿼리스트링(= presign 서명)을 떼어낸 안정적인 캐시 키.
   ///
   /// origin 까지 포함해 남긴다 — 경로만 쓰면 버킷이 다른 같은 이름의 키가
@@ -54,6 +59,13 @@ class AppNetworkImage extends StatelessWidget {
 
     final u = url;
     if (u == null || u.isEmpty) return fallback;
+
+    final debug = debugImageOverride;
+    if (debug != null) {
+      return Image(
+          image: debug(u), width: width, height: height, fit: fit,
+          errorBuilder: (_, _, _) => fallback);
+    }
 
     return CachedNetworkImage(
       imageUrl: u,

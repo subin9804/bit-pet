@@ -469,6 +469,7 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
     try {
       await ref.read(photoRepositoryProvider).deletePhoto(photoId);
       ref.invalidate(petPhotosProvider(petId));
+      await ref.read(petListProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
         ToastMessage.show(context, '사진을 내리지 못했어요: $e', type: ToastType.error);
@@ -490,6 +491,9 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
       // 대표 사진도 갤러리(photo_dtl)에 올라가므로 갤러리 탭 캐시를 비워야 바로 보인다.
       // 안 비우면 다음에 갤러리에서 직접 올릴 때에서야 같이 나타난다.
       ref.invalidate(petPhotosProvider(petId));
+      // 목록에 끼워 둔 개체는 사진을 붙이기 전의 응답이다 — 다시 받아야 목록 카드에 사진이 뜬다.
+      // 안 하면 등록 직후 돌아간 내 개체 목록에서 새로고침 전까지 사진이 비어 보였다.
+      await ref.read(petListProvider.notifier).refresh();
     } catch (e) {
       if (mounted) {
         ToastMessage.show(context, '사진 업로드 실패: $e', type: ToastType.error);

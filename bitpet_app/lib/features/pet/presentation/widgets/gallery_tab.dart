@@ -116,6 +116,7 @@ class _GalleryTabState extends ConsumerState<GalleryTab> {
     try {
       await ref.read(petRepositoryProvider).setProfilePhoto(widget.petId, photo.id);
       ref.invalidate(petDetailProvider(widget.petId));
+      ref.read(petListProvider.notifier).refresh(); // 목록 카드 사진도 바뀐 대표로
       if (mounted) showToast(context, '대표 사진으로 설정했어요.', type: ToastType.success);
     } catch (e) {
       if (mounted) showToast(context, '설정 실패: $e', type: ToastType.error);

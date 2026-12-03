@@ -2317,14 +2317,22 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                             fontSize: 13, color: AppColors.ink3)),
                   ),
                 )
-              : GridView.count(
+              : LayoutBuilder(builder: (context, box) {
+                  // 태블릿에선 칸이 폰의 1.5~2배인데 사진·이름·종이 폰 크기 그대로라
+                  // 칸 가운데 작게 떠 있었다 (2026-12-02). 칸 폭에 맞춰 같이 키우고,
+                  // 칸 높이도 내용에 맞춘다. 폰(칸 ~110~125)은 k=1 로 예전 그대로.
+                  final cellW = (box.maxWidth - 40 - 16) / 3;
+                  final k = (cellW / 130).clamp(1.0, 1.8);
+                  return GridView(
                   shrinkWrap: true,
                   physics: const ClampingScrollPhysics(),
                   padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                  crossAxisCount: 3,
-                  crossAxisSpacing: 8,
-                  mainAxisSpacing: 8,
-                  childAspectRatio: 0.78,
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 3,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                    mainAxisExtent: k == 1 ? cellW / 0.78 : 136 * k,
+                  ),
                   children: filtered.map((p) {
                     final isOn  = _selected.contains(p.id);
                     const pale  = AppColors.brandTintSoft;
@@ -2345,7 +2353,7 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                           // 그림자는 뺐다 — 테두리·면색만으로 선택이 갈리는데 칸마다
                           // 그림자까지 있으면 격자가 들떠 보인다.
                         ),
-                        padding: const EdgeInsets.fromLTRB(8, 12, 8, 8),
+                        padding: EdgeInsets.fromLTRB(8 * k, 12 * k, 8 * k, 8 * k),
                         child: Column(
                           children: [
                             Stack(
@@ -2353,7 +2361,7 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                               children: [
                                 PetAvatar(
                                   imageUrl: p.profileImageUrl,
-                                  size: 52,
+                                  size: 52 * k,
                                   background:
                                       isOn ? AppColors.bg : AppColors.bgAlt,
                                   iconColor: AppColors.ink2,
@@ -2371,20 +2379,20 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                                             color: AppColors.card, width: 1.5),
                                       ),
                                       padding: const EdgeInsets.all(2),
-                                      child: const Icon(Icons.check,
-                                          size: 12, color: Colors.white),
+                                      child: Icon(Icons.check,
+                                          size: 12 * k, color: Colors.white),
                                     ),
                                   ),
                               ],
                             ),
-                            const SizedBox(height: 8),
+                            SizedBox(height: 8 * k),
                             Text(p.name,
-                                style: const TextStyle(
-                                    fontSize: 13, fontWeight: FontWeight.w700,
+                                style: TextStyle(
+                                    fontSize: 13 * k, fontWeight: FontWeight.w700,
                                     color: AppColors.ink,
                                     letterSpacing: -0.2),
                                 overflow: TextOverflow.ellipsis),
-                            const SizedBox(height: 4),
+                            SizedBox(height: 4 * k),
                             // 종 + 성별을 **한 줄**로 둔다. 세 줄(이름/종/성별·체중)이던
                             // 자리인데, 3열 격자의 한 칸 높이(aspect 0.78)가 그걸 담지
                             // 못해 `RenderFlex overflowed` 가 떴다.
@@ -2396,14 +2404,14 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                             Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
-                                SexIcon.fromCode(p.gender, size: 11),
-                                const SizedBox(width: 3),
+                                SexIcon.fromCode(p.gender, size: 11 * k),
+                                SizedBox(width: 3 * k),
                                 Flexible(
                                   child: Text(p.speciesName,
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
-                                      style: const TextStyle(
-                                          fontSize: 12,
+                                      style: TextStyle(
+                                          fontSize: 12 * k,
                                           color: AppColors.ink2,
                                           fontWeight: FontWeight.w600)),
                                 ),
@@ -2414,7 +2422,8 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                       ),
                     );
                   }).toList(),
-                )),
+                );
+                })),
         ),
 
         // 푸터
