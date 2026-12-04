@@ -33,6 +33,8 @@ public record RoutineResponse(
         LocalDate postponedFrom,
         List<Long> petIds,
         int petCount,
+        /** 완료 시 기록을 남기는지 — false 면 체크만 한다 */
+        boolean recordEnabled,
         Instant createdAt,
         Instant updatedAt
 ) {
@@ -46,6 +48,7 @@ public record RoutineResponse(
                 r.isActive(), r.getMemo(),
                 r.getPostponedAt(), r.getPostponedFrom(),
                 petIds, petIds.size(),
+                r.isRecordEnabled(),
                 r.getCreatedAt(), r.getUpdatedAt()
         );
     }

@@ -113,6 +113,13 @@ public class RoutineMst extends BaseTimeEntity {
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
+    /**
+     * 완료할 때 기록(급여·청소·메모·체중 dtl)을 남길지 (V4, 2026-12-04). false 면 오늘 할 일 체크
+     * ({@code routine_log_dtl})만 남는다. <b>체중 루틴은 항상 true</b> — 값을 남기는 게 목적이다.
+     */
+    @Column(name = "record_enabled", nullable = false)
+    private boolean recordEnabled = true;
+
     @Builder
     private RoutineMst(Long userId, RoutineType routineType, String title,
                        int cycleDays, LocalTime alarmTime, boolean alarmEnabled,
@@ -127,6 +134,12 @@ public class RoutineMst extends BaseTimeEntity {
         this.nextDueAt    = nextDueAt;
         this.active       = true;
         this.memo         = memo;
+    }
+
+    /** null 이면 지금 값을 유지한다 (구버전 앱·활성 토글처럼 이 값을 모르는 호출). 체중 루틴은 늘 켠다 */
+    public void changeRecordEnabled(Boolean enabled) {
+        if (enabled != null) this.recordEnabled = enabled;
+        if (routineType == RoutineType.WEIGHT) this.recordEnabled = true;
     }
 
     public void update(RoutineType routineType, String title, int cycleDays,

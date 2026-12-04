@@ -113,7 +113,7 @@ class FeedingListIntegrationTest extends IntegrationTestBase {
         Long pet  = createPet(user, "콩이");
         Long routine = routineService.createRoutine(user, new RoutineCreateRequest(
                 RoutineType.FEEDING, "급여", 3, null, false, List.of(pet), null, null,
-                null, null, null)).id();
+                null, null, null, null)).id();
 
         routineService.completeIndividual(user, routine, new RoutineCompleteIndividualRequest(
                 pet, RoutineLogStatus.COMPLETED, Instant.parse("2026-10-12T09:00:00Z"),

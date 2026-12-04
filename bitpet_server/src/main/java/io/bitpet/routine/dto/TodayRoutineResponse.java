@@ -21,7 +21,9 @@ public record TodayRoutineResponse(
         java.time.LocalDate nextDueAt,
         int totalPetCount,
         int completedPetCount,
-        List<PetTodayStatus> petStatuses
+        List<PetTodayStatus> petStatuses,
+        /** false 면 완료할 때 입력 시트 없이 체크만 한다 */
+        boolean recordEnabled
 ) {
     private static final DateTimeFormatter HH_MM = DateTimeFormatter.ofPattern("HH:mm");
 
@@ -50,7 +52,8 @@ public record TodayRoutineResponse(
                 routine.getNextDueAt(),
                 petStatuses.size(),
                 completedCount,
-                petStatuses
+                petStatuses,
+                routine.isRecordEnabled()
         );
     }
 }

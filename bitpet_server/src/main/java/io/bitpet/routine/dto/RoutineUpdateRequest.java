@@ -31,5 +31,7 @@ public record RoutineUpdateRequest(
          */
         RoutineCycleMode cycleMode,
         List<Integer> daysOfWeek,
-        List<Integer> daysOfMonth
+        List<Integer> daysOfMonth,
+        /** 완료 시 기록을 남길지. <b>null 이면 지금 값을 유지한다</b>. 체중 루틴은 늘 true */
+        Boolean recordEnabled
 ) {}

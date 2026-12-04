@@ -110,6 +110,20 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
   /// 안 만졌으면 서버가 준 값을 그대로 돌려보낸다.
   bool _alarmTouched = false;
 
+  /// 완료할 때 기록을 남길지. 끄면 오늘 할 일에서 체크만 한다 (2026-12-04).
+  /// 체중 루틴은 값을 남기는 게 목적이라 스위치를 숨기고 늘 켠다.
+  bool _recordOn = true;
+  bool get _recordForSave => _type == RoutineType.WEIGHT || _recordOn;
+
+  void _toggleRecord() {
+    setState(() => _recordOn = !_recordOn);
+    ToastMessage.show(
+      context,
+      _recordOn ? '완료하면 캘린더와 개체 기록에 남아요' : '완료해도 체크만 하고 기록은 남기지 않아요',
+      type: ToastType.info,
+    );
+  }
+
   // ── 헬퍼 ─────────────────────────────────────────────────────────────────
   static String _todayIso() {
     final d = DateTime.now();
@@ -231,6 +245,7 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
         }
       }
       _alarmOn = r.isAlarmEnabled;
+      _recordOn = r.recordEnabled;
       // 수정 폼은 서버의 시작일을 그대로 띄운다. 기본값(오늘)을 남겨두면 '시작일'
       // 요약줄이 거짓을 말하고, 저장 시 그 오늘이 그대로 나가 일정이 되감긴다.
       final sd = r.startDate?.toLocal();
@@ -260,6 +275,7 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
           ..._cycle.toJson(),   // cycleDays + cycleMode + daysOfWeek/daysOfMonth
           'alarmTime': _alarmTimeForSave,
           'alarmEnabled': _alarmOn,
+          'recordEnabled': _recordForSave,
           'petIds': _petIds.toList(),
           // 시작일을 바꿨으면 다음 예정일도 같이 옮겨야 한다. 이 필드가 없던 동안은
           // 수정으로 알림 일정을 바꿀 방법이 아예 없었다.
@@ -279,6 +295,7 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
           alarmEnabled: _alarmOn,
           petIds: _petIds.toList(),
           startAt: DateTime.tryParse(_startDate),
+          recordEnabled: _recordForSave,
         ),
       );
     }
@@ -373,6 +390,8 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
                 onChanged: (v) => setState(() => _titleEdited = v.isNotEmpty),
               ),
             ),
+            if (_type != RoutineType.WEIGHT)
+              _RecordToggleRow(recordOn: _recordOn, onToggle: _toggleRecord),
           ],
         ),
       ),
@@ -513,6 +532,9 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
               StepSummaryGroup(label: '종류·이름', step: 0, rows: [
                 StepSummaryRow(k: '타입', v: _rtypeLabel[_type]!),
                 StepSummaryRow(k: '이름', v: _titleCtrl.text),
+                if (_type != RoutineType.WEIGHT)
+                  StepSummaryRow(
+                      k: '기록', v: _recordOn ? '남겨요' : '체크만', muted: !_recordOn),
               ]),
               StepSummaryGroup(label: '대상 개체', step: 1, rows: [
                 StepSummaryRow(k: '수', v: '${_petIds.length}마리'),
@@ -1258,6 +1280,49 @@ class _MonthdayPicker extends StatelessWidget {
 // ════════════════════════════════════════════════════════════════
 // Step 4 · 알림 위젯
 // ════════════════════════════════════════════════════════════════
+
+/// '기록 남기기' 스위치. 켜진 게 기본이라 설명은 **꺼져 있을 때만** 붙인다 —
+/// 꺼진 루틴을 나중에 다시 열어도 왜 기록이 없는지 보이게.
+class _RecordToggleRow extends StatelessWidget {
+  final bool recordOn;
+  final VoidCallback onToggle;
+  const _RecordToggleRow({required this.recordOn, required this.onToggle});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: onToggle,
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 14, 16, 14),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: AppRadius.brLg,
+          border: Border.all(color: AppColors.paleLine),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('기록 남기기', style: TextStyle(
+                    fontWeight: FontWeight.w700, fontSize: 14, color: AppColors.primary,
+                  )),
+                  if (!recordOn)
+                    const Text(
+                      '체크만 하고 기록은 안 남겨요',
+                      style: TextStyle(fontSize: 12, color: AppColors.paleInk3, fontWeight: FontWeight.w600),
+                    ),
+                ],
+              ),
+            ),
+            AppToggle(value: recordOn, onToggle: onToggle),
+          ],
+        ),
+      ),
+    );
+  }
+}
 
 class _AlarmStep extends StatelessWidget {
   final int alarmHour, alarmMinute;

@@ -591,6 +591,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
                     rec: _rec[_pets[i].petId]!,
                     isFeed: _isFeed,
                     isWeight: _isWeight,
+                    recordEnabled: widget.routine.recordEnabled,
                     accent: _accent,
                     saving: _saving,
                     onComplete: () => _completePet(_pets[i]),
@@ -628,6 +629,8 @@ class _PetPage extends StatelessWidget {
   final _PerPetRec rec;
   final bool isFeed;
   final bool isWeight;
+  /// false 면 급여·메모 칸을 숨긴다 — 서버가 기록을 만들지 않는 루틴
+  final bool recordEnabled;
   final Color accent;
   final bool saving;
   final VoidCallback onComplete;
@@ -641,6 +644,7 @@ class _PetPage extends StatelessWidget {
     required this.rec,
     required this.isFeed,
     required this.isWeight,
+    this.recordEnabled = true,
     required this.accent,
     required this.saving,
     required this.onComplete,
@@ -807,7 +811,7 @@ class _PetPage extends StatelessWidget {
             ],
 
             // 급여 내용 아코디언 (feed 타입만)
-            if (isFeed)
+            if (isFeed && recordEnabled)
               ConfirmAccordion(
                 label: '급여 내용',
                 optional: true,
@@ -834,6 +838,7 @@ class _PetPage extends StatelessWidget {
               ),
 
             // 메모 아코디언
+            if (recordEnabled)
             ConfirmAccordion(
               label: '메모',
               optional: true,

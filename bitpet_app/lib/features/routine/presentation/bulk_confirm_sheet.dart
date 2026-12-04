@@ -230,8 +230,8 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
             ),
           ],
 
-          // 급여 내용 (FEEDING 만)
-          if (_isFeed)
+          // 급여 내용 (FEEDING 만). '기록 남기기'를 끈 루틴은 적을 곳이 없으니 숨긴다
+          if (_isFeed && routine.recordEnabled)
             ConfirmAccordion(
               label: '급여 내용',
               optional: true,
@@ -250,6 +250,7 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
             ),
 
           // 메모
+          if (routine.recordEnabled)
           ConfirmAccordion(
             label: '메모',
             optional: true,

@@ -343,6 +343,10 @@ features/
 - WEIGHT 완료 → `weight_dtl` + `routine_log_dtl` 양쪽 INSERT
 - CLEANING 완료 → `cleaning_dtl` + `routine_log_dtl` / CUSTOM 완료 → 메모가 있으면 `memo_dtl` + `routine_log_dtl`
   (`routine_log_dtl.extra_data` JSONB 에 타입별 메타)
+- **'기록 남기기' 스위치 (`routine_mst.record_enabled`, 평탄화 V4, 2026-12-04)**: 끈 루틴은 완료해도
+  `routine_log_dtl`(체크)만 남기고 feeding/cleaning/memo dtl 을 만들지 않는다 → 캘린더·타임라인에 안 보인다.
+  기본 켬. WEIGHT 는 늘 켬(DB CHECK + `changeRecordEnabled`). 수정 요청에서 null 이면 유지.
+  앱: 루틴 폼 1단계 스위치(꺼질 때만 회색 설명 한 줄, 토글 시 토스트), 완료 시트는 급여·메모 칸을 숨긴다
 
 #### ⛔ 루틴과 기록은 별개다 (2026-10-07 확정)
 

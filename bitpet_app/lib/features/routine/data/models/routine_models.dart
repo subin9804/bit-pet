@@ -158,6 +158,8 @@ class TodayRoutine {
   final int totalPetCount;
   final int completedPetCount;
   final List<TodayPetStatus> petStatuses;
+  /// false 면 완료할 때 급여·메모 입력 없이 체크만 한다 (서버도 기록을 만들지 않는다)
+  final bool recordEnabled;
 
   const TodayRoutine({
     required this.id,
@@ -171,6 +173,7 @@ class TodayRoutine {
     required this.totalPetCount,
     required this.completedPetCount,
     required this.petStatuses,
+    this.recordEnabled = true,
   });
 
   bool get isAllCompleted =>
@@ -195,6 +198,7 @@ class TodayRoutine {
         petStatuses: (json['petStatuses'] as List<dynamic>? ?? [])
             .map((e) => TodayPetStatus.fromJson(e as Map<String, dynamic>))
             .toList(),
+        recordEnabled: json['recordEnabled'] as bool? ?? true,
       );
 
   TodayRoutine copyWithPetStatus(int petId, bool isCompleted) {
@@ -223,6 +227,7 @@ class TodayRoutine {
       totalPetCount: totalPetCount,
       completedPetCount: newCompleted,
       petStatuses: updated,
+      recordEnabled: recordEnabled,
     );
   }
 }
@@ -279,6 +284,8 @@ class Routine {
   final List<int> petIds;
   final int petCount;
   final DateTime? createdAt;
+  /// 완료할 때 기록을 남기는지. 체중 루틴은 늘 true
+  final bool recordEnabled;
 
   bool get isPostponed => postponedAt != null;
 
@@ -311,6 +318,7 @@ class Routine {
     required this.petIds,
     required this.petCount,
     this.createdAt,
+    this.recordEnabled = true,
   });
 
   factory Routine.fromJson(Map<String, dynamic> json) => Routine(
@@ -350,6 +358,7 @@ class Routine {
         createdAt: json['createdAt'] != null
             ? DateTime.tryParse(json['createdAt'] as String)
             : null,
+        recordEnabled: json['recordEnabled'] as bool? ?? true,
       );
 
   int? get dDayFromNow {
@@ -462,6 +471,7 @@ class CreateRoutineRequest {
   final String? memo;
   final DateTime? startAt;
   final RoutineCycle? cycle;
+  final bool recordEnabled;
 
   const CreateRoutineRequest({
     required this.routineType,
@@ -473,10 +483,12 @@ class CreateRoutineRequest {
     this.petIds = const [],
     this.memo,
     this.startAt,
+    this.recordEnabled = true,
   });
 
   Map<String, dynamic> toJson() => {
         'routineType': routineType.name,
+        'recordEnabled': recordEnabled,
         'title': title,
         'cycleDays': cycleDays,
         if (alarmTime != null) 'alarmTime': alarmTime,

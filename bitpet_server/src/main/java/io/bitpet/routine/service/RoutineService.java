@@ -146,6 +146,7 @@ public class RoutineService {
                 .build());
         // 요일·날짜 모드면 시작일 이후 첫 해당일로 예정일을 맞춘다 (시작일 자체는 사용자가 고른 날 그대로)
         saved.changeCycle(mode, cycleDays, req.daysOfWeek(), req.daysOfMonth());
+        saved.changeRecordEnabled(req.recordEnabled());
 
         List<Long> petIds = new ArrayList<>();
         if (req.petIds() != null) {
@@ -166,6 +167,8 @@ public class RoutineService {
         RoutineMst routine = findAccessibleRoutine(userId, routineId);
         routine.update(req.routineType(), req.title(), req.cycleDays(),
                 req.alarmTime(), req.alarmEnabled(), req.active(), req.memo());
+        // 종류를 체중으로 바꾼 경우에도 여기서 다시 켜진다
+        routine.changeRecordEnabled(req.recordEnabled());
         // 반복 방식이 오면 바꾸고(실제로 바뀐 경우에만 예정일 재계산), 안 오면 지금 방식을 유지한다
         if (req.cycleMode() != null) {
             validateCycle(req.cycleMode(), req.daysOfWeek(), req.daysOfMonth());
@@ -549,6 +552,13 @@ public class RoutineService {
                 .executedAt(executedAt)
                 .build());
         Long logId = log.getId();
+
+        // '기록 남기기'를 끈 루틴 — 체크만 남기고 급여·청소·메모 기록은 만들지 않는다.
+        // 캘린더·타임라인은 dtl 만 읽으므로 여기서 멈추면 어디에도 뜨지 않는다.
+        // (체중 루틴은 엔티티가 항상 켜 두므로 여기 오지 않는다)
+        if (!routine.isRecordEnabled()) {
+            return RoutineLogResponse.from(log, null, null, List.of());
+        }
 
         List<FeedItemResponse> feedItems = List.of();
         boolean memoStored = false; // 메모를 담은 dtl 이 생성됐는지
