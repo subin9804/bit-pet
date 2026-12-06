@@ -646,6 +646,7 @@ class _RoutinePetPickerSheetState
   /// 찾는 것보다 이름 두 글자를 치는 게 빠르다 — 루틴 등록 Step2 와 같은 도구를 둔다.
   String _query = '';
   int? _speciesId;
+  int? _groupId;
 
   @override
   void initState() {
@@ -659,7 +660,9 @@ class _RoutinePetPickerSheetState
       final matchQ = q.isEmpty ||
           p.name.toLowerCase().contains(q) ||
           p.speciesName.toLowerCase().contains(q);
-      return matchQ && (_speciesId == null || p.speciesId == _speciesId);
+      return matchQ &&
+          (_speciesId == null || p.speciesId == _speciesId) &&
+          (_groupId == null || p.groupId == _groupId);
     }).toList();
   }
 
@@ -714,6 +717,8 @@ class _RoutinePetPickerSheetState
             pets: allPets,
             selectedSpeciesId: _speciesId,
             onChanged: (id) => setState(() => _speciesId = id),
+            selectedGroupId: _groupId,
+            onGroupChanged: (id) => setState(() => _groupId = id),
           ),
           const SizedBox(height: AppSpacing.sm),
 

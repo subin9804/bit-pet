@@ -91,6 +91,7 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
   /// 종은 서버 코드표에서 오는 값이라 앱이 이름 조각으로 알아맞힐 일이 아니다 —
   /// '내 개체' 탭처럼 **실제로 가진 종만** 칩으로 띄운다.
   int? _petSpeciesId;
+  int? _petGroupId;
 
   _CycleMode _cycleMode = _CycleMode.interval;
   int _interval = 3;
@@ -406,6 +407,8 @@ class _RoutineFormScreenState extends ConsumerState<RoutineFormScreen> {
         petIds: _petIds,
         petQuery: _petQuery,
         petSpeciesId: _petSpeciesId,
+        petGroupId: _petGroupId,
+        onGroupChanged: (id) => setState(() => _petGroupId = id),
         onIdsChanged: (ids) => setState(() => _petIds = ids),
         onQueryChanged: (q) => setState(() => _petQuery = q),
         onFilterChanged: (id) => setState(() => _petSpeciesId = id),
@@ -582,6 +585,8 @@ class _PetSelectorStep extends ConsumerWidget {
   final Set<int> petIds;
   final String petQuery;
   final int? petSpeciesId;
+  final int? petGroupId;
+  final void Function(int?) onGroupChanged;
   final void Function(Set<int>) onIdsChanged;
   final void Function(String) onQueryChanged;
   final void Function(int?) onFilterChanged;
@@ -590,6 +595,8 @@ class _PetSelectorStep extends ConsumerWidget {
     required this.petIds,
     required this.petQuery,
     required this.petSpeciesId,
+    required this.petGroupId,
+    required this.onGroupChanged,
     required this.onIdsChanged,
     required this.onQueryChanged,
     required this.onFilterChanged,
@@ -602,7 +609,8 @@ class _PetSelectorStep extends ConsumerWidget {
           p.name.toLowerCase().contains(q) ||
           p.speciesName.toLowerCase().contains(q);
       final matchF = petSpeciesId == null || p.speciesId == petSpeciesId;
-      return matchQ && matchF;
+      final matchG = petGroupId == null || p.groupId == petGroupId;
+      return matchQ && matchF && matchG;
     }).toList();
   }
 
@@ -656,6 +664,8 @@ class _PetSelectorStep extends ConsumerWidget {
                 pets: all,
                 selectedSpeciesId: petSpeciesId,
                 onChanged: onFilterChanged,
+                selectedGroupId: petGroupId,
+                onGroupChanged: onGroupChanged,
               ),
               // 전체 선택
               GestureDetector(
@@ -684,7 +694,7 @@ class _PetSelectorStep extends ConsumerWidget {
                       ),
                       const SizedBox(width: AppSpacing.sm),
                       Text(
-                        petSpeciesId == null && petQuery.isEmpty
+                        petSpeciesId == null && petGroupId == null && petQuery.isEmpty
                             ? '전체 선택'
                             : '보이는 개체 모두 선택',
                         style: AppTextStyles.caption

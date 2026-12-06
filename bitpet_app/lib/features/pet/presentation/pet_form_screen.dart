@@ -29,6 +29,9 @@ import '../../../core/theme/app_dimens.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/sex_icon.dart';
 import '../../../core/species/breeding_terms.dart';
+import '../../../core/widgets/app_chip.dart';
+import '../data/pet_group_repository.dart';
+import 'group/pet_group_screen.dart';
 
 // ════════════════════════════════════════════════════════════════
 // 03s · 개체 등록 — 6단계 스텝 위저드
@@ -82,6 +85,10 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
   /// 등록 모드에는 지울 부모가 없으므로 처음부터 true.
   bool _parentsLoaded = false;
   bool _isPublic = false; // 검색 허용 여부 (기본 비공개)
+
+  // 내 그룹 (사용자 지정, 선택). 수정 모드는 처음 값과 다를 때만 저장한다
+  int? _groupId;
+  int? _initialGroupId;
 
   // ── 야생생물법 신고 ────────────────────────────────────────────────────────
   // '했다/안 했다'만 받는다. 신고 접수 창구가 WIMS 웹 신청뿐이라 앱이 번호·날짜·
@@ -217,6 +224,9 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
         _memoCtrl.text = pet.description ?? '';
         // 검색 허용
         _isPublic = pet.privateYn == 'N';
+        // 그룹
+        _groupId = pet.groupId;
+        _initialGroupId = pet.groupId;
         // 신고 여부
         _keepingReported = pet.keepingReportYn == 'Y';
         _citesReported = pet.citesReportYn == 'Y';
@@ -569,6 +579,12 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
         },
       };
       await ref.read(petListProvider.notifier).update(widget.petId!, data);
+      // 그룹은 개체 본문이 아니라 내 연결 행 값이라 따로 보낸다
+      if (_groupId != _initialGroupId) {
+        await ref.read(petGroupRepositoryProvider).assign(widget.petId!, _groupId);
+        ref.invalidate(petGroupListProvider);
+        await ref.read(petListProvider.notifier).load();
+      }
       // 내리기가 먼저다 — 둘 다 걸린 경우 새로 올린 대표 지정을 지우면 안 된다
       await _removeProfilePhoto(widget.petId!);
       await _uploadProfile(widget.petId!);
@@ -596,8 +612,10 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
           privateYn: _isPublic ? 'N' : 'Y',
           keepingReportYn: _keepingReported ? 'Y' : 'N',
           citesReportYn: _citesReported ? 'Y' : 'N',
+          groupId: _groupId,
         ),
       );
+      if (_groupId != null) ref.invalidate(petGroupListProvider);
       await _uploadProfile(pet.id);
       if (mounted) {
         ToastMessage.show(context, '개체가 등록되었습니다!', type: ToastType.success);
@@ -951,10 +969,19 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
 
     // ── Step 5: 메모 ─────────────────────────────────────────────────────────
     StepConfig(
-      title: '메모',
-      desc: '사육환경·병원 기록 등 자유롭게 (선택).',
+      title: '그룹과 메모',
+      desc: '필요할 때만 적어요 (선택).',
       render: (_) => Column(
         children: [
+          // 그룹 — 사용자가 마음대로 쓰는 묶음 (랙·브리딩·분양 예정 등). 1개체 1그룹
+          SField(
+            label: '그룹',
+            hint: '목록에서 그룹으로 모아 보기',
+            child: _GroupPicker(
+              selectedId: _groupId,
+              onChanged: (id) => setState(() => _groupId = id),
+            ),
+          ),
           SField(
             label: '메모',
             // 사육환경·병원 이력처럼 길게 쓰는 칸이라 다른 메모칸보다 크게 둔다
@@ -1102,7 +1129,16 @@ class _PetFormScreenState extends ConsumerState<PetFormScreen> {
               muted: _fatherPet == null && _motherPet == null,
             ),
           ]),
-          StepSummaryGroup(label: '메모', step: 4, rows: [
+          StepSummaryGroup(label: '그룹·메모', step: 4, rows: [
+            StepSummaryRow(
+              k: '그룹',
+              v: ref.watch(petGroupListProvider).valueOrNull
+                      ?.where((g) => g.id == _groupId)
+                      .firstOrNull
+                      ?.name ??
+                  '',
+              muted: _groupId == null,
+            ),
             StepSummaryRow(k: '메모', v: _memoCtrl.text, muted: _memoCtrl.text.isEmpty),
             StepSummaryRow(k: '검색', v: _isPublic ? '공개' : '비공개'),
             if (kShowLegalReportFields)
@@ -1826,6 +1862,44 @@ class _ReportToggleRow extends StatelessWidget {
           AppToggle(value: value, onToggle: onToggle),
         ],
       ),
+    );
+  }
+}
+
+/// 개체 폼의 그룹 고르기 — 칩 한 줄로 바로 고른다. 맨 끝 '+ 새 그룹'은 이름을 받아
+/// 만들고 곧장 골라 둔다 (마이 > 개체 그룹까지 갔다 올 필요 없게).
+class _GroupPicker extends ConsumerWidget {
+  final int? selectedId;
+  final ValueChanged<int?> onChanged;
+  const _GroupPicker({required this.selectedId, required this.onChanged});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final groups = ref.watch(petGroupListProvider).valueOrNull ?? const [];
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: [
+        AppChip(
+          label: '없음',
+          selected: selectedId == null,
+          onTap: () => onChanged(null),
+        ),
+        for (final g in groups)
+          AppChip(
+            label: g.name,
+            selected: selectedId == g.id,
+            onTap: () => onChanged(g.id),
+          ),
+        AppChip(
+          label: '+ 새 그룹',
+          selected: false,
+          onTap: () async {
+            final created = await showPetGroupNameSheet(context);
+            if (created != null) onChanged(created.id);
+          },
+        ),
+      ],
     );
   }
 }

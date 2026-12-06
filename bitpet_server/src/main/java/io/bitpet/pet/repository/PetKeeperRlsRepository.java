@@ -67,4 +67,18 @@ public interface PetKeeperRlsRepository
     List<Long> findPetIdsByUserIdOrdered(@Param("userId") Long userId);
 
     void deleteByIdPetIdAndIdUserId(Long petId, Long userId);
+
+    /** 그룹별 개체 수 — 지운 개체(@SQLRestriction)는 서브쿼리로 뺀다. [groupId, count] */
+    @Query("""
+            SELECT k.groupId, COUNT(k) FROM PetKeeperRls k
+            WHERE k.id.userId = :userId AND k.groupId IS NOT NULL
+              AND k.id.petId IN (SELECT p.id FROM PetMst p)
+            GROUP BY k.groupId
+            """)
+    List<Object[]> countByGroup(@Param("userId") Long userId);
+
+    /** 그룹을 지울 때 든 개체를 '그룹 없음'으로 — FK 의 SET NULL 과 같은 일을 영속성 컨텍스트에서도 */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true)
+    @Query("UPDATE PetKeeperRls k SET k.groupId = NULL WHERE k.groupId = :groupId")
+    int clearGroup(@Param("groupId") Long groupId);
 }

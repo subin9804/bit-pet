@@ -31,7 +31,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 class RoutineRecordToggleIntegrationTest extends IntegrationTestBase {
 
     private static final AtomicInteger SEQ = new AtomicInteger();
-    private static final Instant AT = Instant.parse("2026-12-04T01:00:00Z");
+    // 오늘 할 일 판정을 거치므로 고정 날짜를 쓰면 다음 날부터 깨진다 — 지금 시각으로 완료한다
+    private static final Instant AT = Instant.now().truncatedTo(java.time.temporal.ChronoUnit.SECONDS);
 
     @Autowired private AuthService authService;
     @Autowired private PetService petService;

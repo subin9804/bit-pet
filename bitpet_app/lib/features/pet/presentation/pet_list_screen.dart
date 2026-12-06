@@ -19,6 +19,7 @@ import '../../../core/theme/app_dimens.dart';
 import '../../../core/widgets/app_network_image.dart';
 import '../../../core/widgets/underline_tabs.dart';
 import '../../../core/widgets/sex_icon.dart';
+import 'widgets/pet_group_tag.dart';
 import '../../record/presentation/laying/egg_tab.dart';
 
 /// '내 개체' 화면의 탭 — 0 개체 / 1 알(클러치).
@@ -166,11 +167,14 @@ class PetListScreen extends ConsumerWidget {
       title: const Text('내 개체'),
       titleSpacing: AppSpacing.xl,
       actions: [
+        // '공유·분양'은 개체 수 줄(_PetCountLine)로 내려갔다 — 목록을 보며 고르는
+        // 동작이라 목록 바로 위가 맞고, 여기 셋이 다 있으면 360 폭 폰에서 제목이
+        // '내 ...'로 잘렸다 (2026-12-06).
+        // 일괄 등록 — 아이콘(library_add)만 있을 땐 무슨 버튼인지 알기 어려웠다
+        // (2026-12-06 사용자 지적). 글자를 같이 단다.
         TextButton.icon(
-          onPressed: () =>
-              ref.read(petSelectionModeProvider.notifier).state = true,
-          icon: const Icon(Icons.group_add, size: 16),
-          label: const Text('공유·분양'),
+          onPressed: () => context.push('/pets/bulk-new'),
+          icon: const Icon(Icons.library_add_outlined, size: 16),
           style: TextButton.styleFrom(
             foregroundColor: AppColors.ink2,
             minimumSize: const Size(0, 36),
@@ -178,14 +182,9 @@ class PetListScreen extends ConsumerWidget {
             textStyle:
                 AppTextStyles.caption.copyWith(fontWeight: FontWeight.w700),
           ),
+          label: const Text('일괄 등록'),
         ),
-        IconButton(
-          onPressed: () => context.push('/pets/bulk-new'),
-          icon: const Icon(Icons.library_add_outlined, size: AppIconSize.md),
-          color: AppColors.ink3,
-          tooltip: '개체 일괄 등록',
-          visualDensity: VisualDensity.compact,
-        ),
+        const SizedBox(width: AppSpacing.xs),
         Padding(
           padding: const EdgeInsets.only(right: AppSpacing.xl, left: 0),
           child: ElevatedButton.icon(
@@ -395,6 +394,11 @@ class _PetTab extends ConsumerStatefulWidget {
 class _PetTabState extends ConsumerState<_PetTab> {
   String _query = '';
   int? _selectedSpeciesId;
+  int? _selectedGroupId;
+
+  /// 검색·종·그룹 어느 것도 안 건 상태 — 전체가 다 보인다
+  bool get _noFilter =>
+      _query.isEmpty && _selectedSpeciesId == null && _selectedGroupId == null;
 
   @override
   Widget build(BuildContext context) {
@@ -427,6 +431,8 @@ class _PetTabState extends ConsumerState<_PetTab> {
             pets: allPets,
             selectedSpeciesId: _selectedSpeciesId,
             onChanged: (id) => setState(() => _selectedSpeciesId = id),
+            selectedGroupId: _selectedGroupId,
+            onGroupChanged: (id) => setState(() => _selectedGroupId = id),
             // 목록 자체가 카운트('총 N마리')를 따로 보여주는 자리라
             // 칩마다 숫자를 또 붙이면 숫자가 두 겹이 된다.
             showCount: false,
@@ -455,21 +461,23 @@ class _PetTabState extends ConsumerState<_PetTab> {
                         .contains(_query.toLowerCase());
                 final matchCategory = _selectedSpeciesId == null ||
                     p.speciesId == _selectedSpeciesId;
+                final matchGroup =
+                    _selectedGroupId == null || p.groupId == _selectedGroupId;
                 // 공유·분양·삭제는 전부 소유자(OWNER) 전용이지만, 공유받은 개체를
                 // 빼버리면 그냥 사라진 것처럼 보인다 — 남겨두고 타일에서 막는다 (2026-11-23 사용자 결정)
-                return matchQuery && matchCategory;
+                return matchQuery && matchCategory && matchGroup;
               }).toList();
 
               // 순서는 '전체'가 다 보일 때만 바꾼다 (_showReorderLocked 주석).
               // 선택 모드에서는 길게 누르기도 드래그도 끈다 — 탭이 체크 토글이다.
               final canReorder =
-                  !selecting && _query.isEmpty && _selectedSpeciesId == null;
+                  !selecting && _noFilter;
 
               if (pets.isEmpty) {
                 return selecting
                     ? const EmptyState(
                         message: '조건에 맞는 개체가 없어요',
-                        subMessage: '검색어나 종 필터를 바꿔보세요.',
+                        subMessage: '검색어나 필터를 바꿔보세요.',
                         icon: Icons.search_off,
                         tone: EmptyTone.neutral,
                       )
@@ -486,22 +494,22 @@ class _PetTabState extends ConsumerState<_PetTab> {
                           ),
                           Expanded(
                             child: EmptyState(
-                              message: _query.isEmpty && _selectedSpeciesId == null
+                              message: _noFilter
                                   ? '아직 등록한 개체가 없어요'
                                   : '조건에 맞는 개체가 없어요',
-                              subMessage: _query.isEmpty && _selectedSpeciesId == null
+                              subMessage: _noFilter
                                   ? '첫 개체를 등록하면 기록을 쌓을 수 있어요.'
-                                  : '검색어나 종 필터를 바꿔보세요.',
-                              icon: _query.isEmpty && _selectedSpeciesId == null
+                                  : '검색어나 필터를 바꿔보세요.',
+                              icon: _noFilter
                                   ? Icons.pets
                                   : Icons.search_off,
-                              tone: _query.isEmpty && _selectedSpeciesId == null
+                              tone: _noFilter
                                   ? EmptyTone.brand
                                   : EmptyTone.neutral,
-                              actionLabel: _query.isEmpty && _selectedSpeciesId == null
+                              actionLabel: _noFilter
                                   ? '개체 등록'
                                   : null,
-                              onAction: _query.isEmpty && _selectedSpeciesId == null
+                              onAction: _noFilter
                                   ? () => context.push('/pets/new')
                                   : null,
                             ),
@@ -517,6 +525,11 @@ class _PetTabState extends ConsumerState<_PetTab> {
                       shown: pets.length,
                       total: allPets.length,
                       isGrid: isGridView,
+                      onShare: selecting
+                          ? null
+                          : () => ref
+                              .read(petSelectionModeProvider.notifier)
+                              .state = true,
                       onViewChanged: (v) =>
                           ref.read(petListGridProvider.notifier).set(v),
                     ),
@@ -626,11 +639,16 @@ class _PetCountLine extends StatelessWidget {
   final bool isGrid;
   final ValueChanged<bool> onViewChanged;
 
+  /// '공유·분양' (선택 모드로 들어감). null 이면 안 그린다 — 목록이 비었거나
+  /// 이미 선택 모드일 때.
+  final VoidCallback? onShare;
+
   const _PetCountLine({
     required this.shown,
     required this.total,
     required this.isGrid,
     required this.onViewChanged,
+    this.onShare,
   });
 
   @override
@@ -654,6 +672,22 @@ class _PetCountLine extends StatelessWidget {
               style: AppTextStyles.caption.copyWith(color: AppColors.ink3),
             ),
           const Spacer(),
+          if (onShare != null) ...[
+            TextButton.icon(
+              onPressed: onShare,
+              icon: const Icon(Icons.group_add, size: 16),
+              label: const Text('공유·분양'),
+              style: TextButton.styleFrom(
+                foregroundColor: AppColors.ink2,
+                minimumSize: const Size(0, 36),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+                textStyle: AppTextStyles.caption
+                    .copyWith(fontWeight: FontWeight.w700),
+              ),
+            ),
+            const SizedBox(width: AppSpacing.xs),
+          ],
           // 보기 토글은 필터칩 줄 끝에 있었다. 거기는 가로 스크롤이 끝나는
           // 자리라 칩이 많으면 칩이 토글에 바짝 붙어 **같은 줄의 또 다른 칩**
           // 처럼 보였다. 이 줄은 스크롤이 없고 "지금 무엇을 보고 있나"를
@@ -879,6 +913,19 @@ class _PetCard extends ConsumerWidget {
                       ),
                     ),
                   ),
+                  // 그룹 — 사진 위 왼쪽 아래. 정보칸에 줄을 더하면 칸 높이가 개체마다
+                  // 달라지므로 사진에 얹는다. 그룹 없는 개체는 아무것도 안 그린다.
+                  if (pet.groupName != null)
+                    Positioned(
+                      left: 6 * scale,
+                      right: 6 * scale,
+                      bottom: 6 * scale,
+                      child: Align(
+                        alignment: Alignment.bottomLeft,
+                        child: PetGroupTag(pet.groupName!,
+                            scale: scale, onPhoto: true),
+                      ),
+                    ),
                 ],
               ),
             ),
@@ -1063,7 +1110,11 @@ class _PetListTile extends ConsumerWidget {
               ),
             ),
           Expanded(
-            child: ListTile(
+            // 카드(흰 DecoratedBox) 위라 투명 Material 을 한 겹 둔다 — 없으면 물결이 카드 밑에
+            // 그려져 안 보이고, 디버그에서는 ListTile 이 assert 를 던진다
+            child: Material(
+              type: MaterialType.transparency,
+              child: ListTile(
               onTap: locked
           ? null
           : selecting
@@ -1084,11 +1135,26 @@ class _PetListTile extends ConsumerWidget {
                   ? _CheckBadge(selected: selected)
                   : _PetAvatarSmall(pet: pet),
               title: _PetName(pet: pet),
-              subtitle: Text(pet.speciesName, style: AppTextStyles.caption),
+              // 그룹이 있으면 종 옆에 이름표. 없으면 종 한 줄 그대로
+              subtitle: pet.groupName == null
+                  ? Text(pet.speciesName, style: AppTextStyles.caption)
+                  : Row(
+                      children: [
+                        Flexible(
+                          child: Text(pet.speciesName,
+                              style: AppTextStyles.caption,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis),
+                        ),
+                        const SizedBox(width: 6),
+                        Flexible(child: PetGroupTag(pet.groupName!)),
+                      ],
+                    ),
               trailing: pet.latestWeightG != null
                   ? Text('${pet.latestWeightG!.toStringAsFixed(0)}g',
                       style: AppTextStyles.caption)
                   : null,
+              ),
             ),
           ),
         ],

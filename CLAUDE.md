@@ -216,7 +216,8 @@ features/
   → ③ `spring.flyway.ignore-migration-patterns: "*:missing"` (히스토리엔 있고 파일은 없는 버전 허용).
   ⚠️ `repair` 는 **운영 히스토리 테이블을 수정**한다 → 실행 전 Lightsail 스냅샷 필수, 배포와 겹치지 않게.
   검증은 같은 방식 — 빈 DB에 새 베이스라인만 적용해 덤프 뜨고 순차 적용 결과와 diff.
-- **3차 스쿼시로 V1 에 합쳐진 것** (기록용): 구 V2(`user_mst.community_enabled` — 보호자의 자녀 커뮤니티 허용 스위치, 기본 false), V3(`inquiry_dtl` — 개발자에게 문의하기. 답장 없는 일방향 건의함, 운영자는 `/admin/inquiries` 에서 본다 · 메일 알림 없음 · 24시간 10건 · 탈퇴 시 `AuthService.withdraw` 가 삭제). V4(`home_banner_mst` — 서버가 관리하는 홈 배너), V5(`user_suspension_dtl` 커뮤니티 정지 · `push_broadcast_dtl` 전체 푸시 이력). **다음은 V2.**
+- **3차 스쿼시로 V1 에 합쳐진 것** (기록용): 구 V2(`user_mst.community_enabled` — 보호자의 자녀 커뮤니티 허용 스위치, 기본 false), V3(`inquiry_dtl` — 개발자에게 문의하기. 답장 없는 일방향 건의함, 운영자는 `/admin/inquiries` 에서 본다 · 메일 알림 없음 · 24시간 10건 · 탈퇴 시 `AuthService.withdraw` 가 삭제). V4(`home_banner_mst` — 서버가 관리하는 홈 배너), V5(`user_suspension_dtl` 커뮤니티 정지 · `push_broadcast_dtl` 전체 푸시 이력).
+- **스쿼시 이후 새 버전**: V2(개체 자동 공유) · V3(루틴 알림 방식 + `pet_owner_transfer_hst`) · V4(`routine_mst.record_enabled`) · V5(`pet_group_mst` + `pet_keeper_rls.group_id` — 개체 그룹). **다음은 V6.**
 - 코드성 시드(`memo_tag_cd`, `post_category_cd`, `serial_pool_stat_mst`)는 베이스라인 하단에 들어 있다.
   종·모프 마스터는 그대로 `R__01`/`R__02` 담당.
 - ⚠️ **`R__02` 는 파일에 없는 공식 모프를 매 실행마다 지운다** (개체가 물고 있으면 FK RESTRICT 라
@@ -428,6 +429,19 @@ features/
 - **메모 입력칸은 전부 `core/widgets/app_memo_field.dart`** (2026-11-13) — 3줄에서 6줄까지 늘어나는 박스, 14px, 포커스 테두리 brandAction. ⛔ 화면마다 TextField 로 다시 그리지 말 것 (개체 폼 메모만 6~10줄)
 - 게시판 고르기는 `AppChip`, 오류·빈 상태는 `EmptyState`, 알림은 `showToast`(SnackBar 금지), 작성자 아바타는 bgAlt + person 로 통일
 - `pale*` 별칭 대신 실토큰(`ink2/ink3/line/bgAlt/bg`)
+
+### 개체 그룹 (V5, 2026-12-06)
+
+개체가 많으면 종 필터만으로는 찾기 힘들다는 요청. **용도는 사용자 지정** — 랙, 브리딩 라인, 분양 예정 등 쓰고 싶은 대로 쓰고, 안 쓰면 화면이 전과 똑같다.
+
+- `pet_group_mst`(user_id, name) + `pet_keeper_rls.group_id`(nullable, FK `ON DELETE SET NULL`). **그룹은 사람마다 따로** — 순서(`sort_order`)와 같은 자리에 둔 이유. 공유받은 개체도 내 그룹에 넣을 수 있고 소유자 화면엔 영향 없다
+- **1개체 1그룹.** 그룹을 지우면 개체는 그룹 없음으로 돌아간다(개체는 안 지워진다)
+- API: `GET/POST /api/v1/pet-groups`, `PATCH/DELETE /pet-groups/{id}`(이름 변경·삭제), `PUT /pets/{id}/group {groupId|null}`. 개체 등록 `PetCreateRequest.groupId`, 응답 `PetResponse.groupId/groupName`
+- 앱 관리: 마이페이지 '개체 그룹'(`/my/pet-groups`, `PetGroupScreen`). 개체 등록·수정 5단계 '그룹과 메모'에서 고르기 + **'+ 새 그룹'** 즉석 생성(`showPetGroupNameSheet`)
+- 표시: **그룹 있는 개체만** — 갤러리 칸은 사진 왼쪽 아래 이름표, 목록 모드는 종 옆 이름표(`PetGroupTag`), 프로필 정보 카드는 모프 줄 오른쪽 반 칸(입양일 열)에 '그룹' — 모프는 왼쪽 반 칸에서 아래로 접힌다, 그룹 없으면 모프가 한 줄 전체. 없으면 그 자리 자체가 없다(부모 표시와 같은 원칙)
+- 필터: `SpeciesFilterChips` 에 `onGroupChanged` 를 주면 맨 앞에 `그룹 ▾` 칩 + 구분선. **그룹 있는 개체가 하나도 없으면 칩이 없다.** 그룹은 시트로 고르고 종과 **AND**. 그룹을 바꿀 때 고른 종이 그 그룹에 없으면 종 필터를 푼다. 칩 목록은 그룹 API 가 아니라 **개체 목록에서 뽑는다**(빈 그룹은 안 뜬다)
+- 필터를 단 곳: 내 개체, 루틴 대상 고르기(폼 Step2·완료 시트), FAB 개체 고르기, NFC 태그 연결, 부모 개체 고르기. ⛔ 메이팅 상대 고르기는 이성 몇 마리뿐이라 일부러 안 달았다
+- 필터 중에는 순서 바꾸기도 막힌다(`_noFilter` — 검색·종·그룹)
 
 ### 내 개체 순서 바꾸기 · 갤러리 3열 (2026-10-19)
 
@@ -1263,7 +1277,7 @@ test → GHCR 이미지 빌드(**태그 = 커밋 SHA**) → SSH → `deploy/scri
 - 외부 시스템 영향(push·삭제·외부 API 호출)은 확인 후 진행
 - Flutter UI는 디자인 확정 전까지 **뼈대(Skeleton)만** 구현, 상세 UI는 별도 지시 대기
 - 새 Flyway 마이그레이션은 **push 된(= 운영에 적용된) 파일은 절대 수정 금지**, 항상 다음 버전으로 신규 작성
-  (2026-11-26 3차 스쿼시, **다음은 V2**. `V1__baseline_schema.sql` 수정 = 모든 DB 기동 불가).
+  (2026-11-26 3차 스쿼시 이후 V2~V5 추가, **다음은 V6**. `V1__baseline_schema.sql` 수정 = 모든 DB 기동 불가).
   push 전이고 로컬에서만 돌린 파일은 고쳐도 된다 — 로컬 DB 만 초기화하면 된다 (Flyway 현황 섹션 참고)
 
 ---

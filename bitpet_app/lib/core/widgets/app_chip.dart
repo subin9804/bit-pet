@@ -41,6 +41,9 @@ class AppChip extends StatelessWidget {
   /// true면 가로로 주어진 공간을 채우고 라벨을 중앙 정렬 (Expanded 안에서 사용).
   final bool centered;
 
+  /// 라벨 뒤에 붙는 작은 아이콘 — 누르면 시트가 열리는 칩(▾)에 쓴다.
+  final IconData? trailingIcon;
+
   const AppChip({
     super.key,
     required this.label,
@@ -53,6 +56,7 @@ class AppChip extends StatelessWidget {
     this.padding = const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
     this.margin,
     this.centered = false,
+    this.trailingIcon,
   });
 
   @override
@@ -93,6 +97,10 @@ class AppChip extends StatelessWidget {
                     color: selected
                         ? fg.withValues(alpha: 0.6)
                         : AppColors.ink3)),
+          ],
+          if (trailingIcon != null) ...[
+            const SizedBox(width: 2),
+            Icon(trailingIcon, size: 16, color: fg),
           ],
         ],
       ),

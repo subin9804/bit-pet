@@ -2159,6 +2159,7 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
   /// 세고 있어서 못 고르는 개체까지 들어갔다. 이제 speciesId 로 판정하고,
   /// 칩 자체를 **고를 수 있는 개체에서** 만든다 ([SpeciesFilterChips]).
   int? _speciesId;
+  int? _groupId;
 
   @override
   void initState() {
@@ -2189,7 +2190,9 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
     return null;
   }
 
-  bool _matchFilter(Pet p) => _speciesId == null || p.speciesId == _speciesId;
+  bool _matchFilter(Pet p) =>
+      (_speciesId == null || p.speciesId == _speciesId) &&
+      (_groupId == null || p.groupId == _groupId);
 
   @override
   Widget build(BuildContext context) {
@@ -2266,6 +2269,8 @@ class _PetPickerContentState extends ConsumerState<_PetPickerContent> {
                 pets: eligible,
                 selectedSpeciesId: _speciesId,
                 onChanged: (id) => setState(() => _speciesId = id),
+                selectedGroupId: _groupId,
+                onGroupChanged: (id) => setState(() => _groupId = id),
               ),
             ],
           ),

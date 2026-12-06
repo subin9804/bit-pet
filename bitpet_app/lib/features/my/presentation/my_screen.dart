@@ -137,6 +137,12 @@ class MyScreen extends ConsumerWidget {
             MenuCard(children: [
               // 공유 관리 허브 — 공유코드·받은 초대·개체 공유 시작
               const _ShareManageItem(),
+              // 개체 그룹 — 이름만 붙이는 묶음. 개체를 고르는 화면마다 그룹 필터가 생긴다
+              _MenuItem(
+                icon: Icons.folder_outlined,
+                label: '개체 그룹',
+                onTap: () => context.push('/my/pet-groups'),
+              ),
               // NFC 이름표 — 연결 확인·기본 동작 변경·해제
               _MenuItem(
                 icon: Icons.sell_outlined,

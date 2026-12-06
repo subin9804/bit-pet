@@ -5,6 +5,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_search_field.dart';
 import '../../../core/widgets/app_sheet.dart';
+import '../../../core/widgets/species_filter_chips.dart';
 import '../../../core/widgets/pet_avatar.dart';
 import '../../../core/widgets/toast_message.dart';
 import '../../pet/data/models/pet_models.dart';
@@ -41,6 +42,8 @@ class _TagLinkSheetState extends ConsumerState<TagLinkSheet> {
   int? _petId;
   bool _saving = false;
   String _query = '';
+  int? _speciesId;
+  int? _groupId;
 
   @override
   void initState() {
@@ -110,14 +113,15 @@ class _TagLinkSheetState extends ConsumerState<TagLinkSheet> {
                   }
                   // 개체가 많으면 목록에서 하나씩 찾기 힘들다 — 위에 검색창.
                   final q = _query.trim().toLowerCase();
-                  final shown = q.isEmpty
-                      ? selectable
-                      : selectable
-                          .where((p) =>
+                  final shown = selectable
+                      .where((p) =>
+                          (_speciesId == null || p.speciesId == _speciesId) &&
+                          (_groupId == null || p.groupId == _groupId) &&
+                          (q.isEmpty ||
                               p.name.toLowerCase().contains(q) ||
                               p.speciesName.toLowerCase().contains(q) ||
-                              p.serialNo.toLowerCase().contains(q))
-                          .toList(growable: false);
+                              p.serialNo.toLowerCase().contains(q)))
+                      .toList(growable: false);
                   // ListView 를 쓰지 않는다 — AppSheet 가 이미 스크롤이라
                   // 안쪽에 또 두면 스크롤이 겹친다.
                   return Column(
@@ -128,6 +132,15 @@ class _TagLinkSheetState extends ConsumerState<TagLinkSheet> {
                         value: _query,
                         onChanged: (v) => setState(() => _query = v),
                         hintText: '이름·종·개체번호 검색',
+                      ),
+                      const SizedBox(height: 8),
+                      SpeciesFilterChips(
+                        pets: selectable,
+                        selectedSpeciesId: _speciesId,
+                        onChanged: (id) => setState(() => _speciesId = id),
+                        selectedGroupId: _groupId,
+                        onGroupChanged: (id) => setState(() => _groupId = id),
+                        showCount: false,
                       ),
                       const SizedBox(height: 8),
                       if (shown.isEmpty)

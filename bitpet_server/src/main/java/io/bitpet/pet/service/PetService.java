@@ -59,6 +59,7 @@ public class PetService {
     private final UserMstRepository userRepository;
     private final SerialNumberGenerator serialNumberGenerator;
     private final PetKeeperService petKeeper;
+    private final PetGroupService groupService;
     private final io.bitpet.routine.service.RoutineMaintenanceService routineMaintenance;
     private final io.bitpet.record.laying.service.LayingMaintenanceService layingMaintenance;
     private final io.bitpet.record.laying.repository.LayingHatchDtlRepository hatchRepository;
@@ -127,6 +128,11 @@ public class PetService {
                     .build());
         }
 
+        // 등록 화면에서 고른 내 그룹. 남의 그룹 id 면 PET_GROUP_NOT_FOUND 로 등록째 되돌린다
+        if (req.groupId() != null) {
+            groupService.assign(userId, pet.getId(), req.groupId());
+            return PetResponse.from(pet).withGroup(req.groupId(), groupService.namesOf(userId).get(req.groupId()));
+        }
         return PetResponse.from(pet);
     }
 
@@ -137,8 +143,10 @@ public class PetService {
                 .map(r -> r.getWeightG().doubleValue())
                 .orElse(null);
         List<PetRelationRls> parentRelations = relationRepository.findAllByChildPetId(petId);
+        Long groupId = groupService.groupIdsByPet(userId).get(petId);
         return PetResponse.from(pet, latestWeight, parentRelations,
-                resolveProfileImageUrl(pet), petKeeper.isOwner(userId, petId));
+                resolveProfileImageUrl(pet), petKeeper.isOwner(userId, petId))
+                .withGroup(groupId, groupId == null ? null : groupService.namesOf(userId).get(groupId));
     }
 
     /** 내가 사육하는 개체 목록 (소유 + 공유받은 개체) */
@@ -159,6 +167,9 @@ public class PetService {
         List<Long> photoIds = byId.values().stream()
                 .map(PetMst::getProfilePhotoId).filter(java.util.Objects::nonNull).toList();
         java.util.Map<Long, String> photoUrls = new java.util.HashMap<>();
+        // 그룹은 사람마다 따로 — 내 연결 행에서 한 번에 받는다
+        java.util.Map<Long, Long> groupIds = groupService.groupIdsByPet(userId);
+        java.util.Map<Long, String> groupNames = groupIds.isEmpty() ? Map.of() : groupService.namesOf(userId);
         photoRepository.findAllById(photoIds)
                 .forEach(p -> photoUrls.put(p.getId(), s3Service.resolveUrl(p.displayKey())));
 
@@ -170,6 +181,10 @@ public class PetService {
                 .map(pet -> PetResponse.from(pet, latestWeights.get(pet.getId()), List.of(),
                         pet.getProfilePhotoId() == null ? null : photoUrls.get(pet.getProfilePhotoId()),
                         ownedIds.contains(pet.getId())))
+                .map(r -> {
+                    Long gid = groupIds.get(r.id());
+                    return gid == null ? r : r.withGroup(gid, groupNames.get(gid));
+                })
                 .toList();
     }
 

@@ -121,6 +121,9 @@ class Pet {
   // 내가 이 개체의 소유자(OWNER)인가. 공유받은 개체(KEEPER)면 false.
   // 서버가 값을 안 실어주는 응답도 있어 기본은 true — 없으면 기존처럼 내 개체로 본다.
   final bool isOwner;
+  // 내가 이 개체를 넣은 그룹 (사용자 지정, 사람마다 따로). 없으면 둘 다 null.
+  final int? groupId;
+  final String? groupName;
 
   Pet({
     required this.id,
@@ -154,6 +157,8 @@ class Pet {
     this.motherId,
     this.motherName,
     this.isOwner = true,
+    this.groupId,
+    this.groupName,
   }) : morphs = morphs ?? const [];
 
   /// 공유받아 함께 키우는 개체 — 기록·프로필 수정·이별·가계도 편집은 되지만
@@ -219,6 +224,8 @@ class Pet {
         motherId: (json['motherId'] as num?)?.toInt(),
         motherName: json['motherName'] as String?,
         isOwner: json['isOwner'] as bool? ?? true,
+        groupId: (json['groupId'] as num?)?.toInt(),
+        groupName: json['groupName'] as String?,
       );
 }
 
@@ -503,6 +510,7 @@ class CreatePetRequest {
   // 야생생물법 신고 여부 (선택) — 기본은 'N'(안 함)
   final String keepingReportYn; // 지정관리 야생동물 보관신고
   final String citesReportYn;   // CITES 양도·양수 신고
+  final int? groupId;           // 넣을 내 그룹 (선택)
 
   const CreatePetRequest({
     required this.speciesId,
@@ -522,6 +530,7 @@ class CreatePetRequest {
     this.privateYn = 'Y',
     this.keepingReportYn = 'N',
     this.citesReportYn = 'N',
+    this.groupId,
   });
 
   Map<String, dynamic> toJson() => {
@@ -542,5 +551,6 @@ class CreatePetRequest {
         'privateYn': privateYn,
         'keepingReportYn': keepingReportYn,
         'citesReportYn': citesReportYn,
+        if (groupId != null) 'groupId': groupId,
       };
 }

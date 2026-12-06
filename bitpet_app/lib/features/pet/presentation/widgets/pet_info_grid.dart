@@ -82,11 +82,27 @@ class _PetInfoGridState extends ConsumerState<PetInfoGrid> {
           // **한 줄 전체**를 쓰는 건 그대로 유지한다. 2열 그리드의 반쪽에 두면 폭이
           // 모자라 모프 이름 하나가 단어 중간에서 잘려 다음 줄로 넘어간다
           // ('슈퍼 마카로니' → '슈퍼 마카로' / '니'). 칩이면 이름 단위로만 접힌다.
+          //
+          // 그룹 — 넣어 둔 그룹이 있을 때만 (부모와 같은 방식). 모프 줄 **오른쪽 반 칸**
+          // (입양일 열과 같은 자리)에 둔다 — 줄을 따로 두면 반 칸짜리 값 하나 때문에 카드가
+          // 한 줄 길어졌다 (2026-12-06 사용자 요청). 이때 모프는 왼쪽 반 칸에서 이름 단위로
+          // 아래로 접힌다. 그룹이 없으면 모프가 위 설명대로 한 줄 전체를 쓴다.
+          // 그룹은 사람마다 따로라 공유받은 개체면 **내가** 넣은 그룹이다.
+          // 바꾸는 곳은 개체 수정 폼·마이 > 개체 그룹.
           const SizedBox(height: AppSpacing.md),
-          _MorphRow(
-            names: pet.morphs.isNotEmpty
-                ? pet.morphs.map((m) => m.nameKo).toList()
-                : (pet.morphName != null ? [pet.morphName!] : const []),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              _MorphRow(
+                names: pet.morphs.isNotEmpty
+                    ? pet.morphs.map((m) => m.nameKo).toList()
+                    : (pet.morphName != null ? [pet.morphName!] : const []),
+              ),
+              if (pet.groupName != null) ...[
+                const SizedBox(width: AppSpacing.md),
+                _Cell(label: '그룹', value: pet.groupName!),
+              ],
+            ],
           ),
 
           // 부모 — 등록된 부모가 있을 때만 영역을 그린다. 등록·수정은 전부
@@ -161,11 +177,10 @@ class _MorphRow extends StatelessWidget {
   final List<String> names;
   const _MorphRow({required this.names});
 
+  /// 부모 Row 안에서 남은 폭을 다 쓴다 (그룹이 있으면 반 칸).
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
+    return Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -200,8 +215,6 @@ class _MorphRow extends StatelessWidget {
                 ),
             ],
           ),
-        ),
-      ],
     );
   }
 }

@@ -53,8 +53,21 @@ public record PetResponse(
          */
         Boolean isOwner,
         Instant createdAt,
-        Instant updatedAt
+        Instant updatedAt,
+        /** 요청자가 이 개체를 넣은 그룹 (사람마다 따로, V5). 없으면 둘 다 null */
+        Long groupId,
+        String groupName
 ) {
+    /** 요청자의 그룹을 실어 보낸다 — 그룹은 사람마다 달라 개체만으로는 정할 수 없다 */
+    public PetResponse withGroup(Long groupId, String groupName) {
+        return new PetResponse(id, serialNo, userId, speciesId, speciesNameKo, speciesCategory,
+                speciesSubcategory, morphs, name, gender, colorCode, description, breedingDate,
+                hatchingDate, hatchingDatePrecision, hatchingDateApproximate, adoptionDate,
+                profilePhotoId, privateYn, keepingReportYn, citesReportYn, deceasedAt, latestWeightG,
+                fatherRelationId, fatherId, fatherName, motherRelationId, motherId, motherName,
+                profileImageUrl, isOwner, createdAt, updatedAt, groupId, groupName);
+    }
+
     public static PetResponse from(PetMst pet) {
         return from(pet, null, List.of());
     }
@@ -121,7 +134,8 @@ public record PetResponse(
                 profileImageUrl,
                 isOwner,
                 pet.getCreatedAt(),
-                pet.getUpdatedAt()
+                pet.getUpdatedAt(),
+                null, null
         );
     }
 }

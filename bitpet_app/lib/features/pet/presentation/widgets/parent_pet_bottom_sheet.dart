@@ -4,6 +4,7 @@ import '../../../../core/nfc/nfc_pet_scan_sheet.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_sheet.dart';
+import '../../../../core/widgets/species_filter_chips.dart';
 import '../../data/models/pet_models.dart';
 import '../../data/pet_repository.dart';
 import '../../providers/pet_provider.dart';
@@ -45,6 +46,8 @@ class _ParentPetBottomSheetState
   final _searchCtrl = TextEditingController();
   PetCard? _selectedPet;
   String _query = '';
+  int? _speciesId;
+  int? _groupId;
 
   /// 일련번호로 찾아온 남의 개체 (내 목록에 없는 개체)
   PetCard? _remoteFound;
@@ -207,12 +210,18 @@ class _ParentPetBottomSheetState
 
   Widget _buildBody(List<Pet> allPets) {
     final q = _query.trim().toLowerCase();
-    final filtered = allPets.where((p) {
+    // 성별·종 조건까지 통과한 후보 — 필터 칩은 이걸로 만든다 (종이 고정이면 그룹 칩만 남는다)
+    final candidates = allPets.where((p) {
       if (p.gender != _genderCode) return false;
       // 수정 중인 개체 제외
       if (widget.excludePetId != null && p.id == widget.excludePetId) return false;
       // 같은 종만
       if (widget.filterSpeciesId != null && p.speciesId != widget.filterSpeciesId) return false;
+      return true;
+    }).toList();
+    final filtered = candidates.where((p) {
+      if (_speciesId != null && p.speciesId != _speciesId) return false;
+      if (_groupId != null && p.groupId != _groupId) return false;
       if (q.isEmpty) return true;
       return p.name.toLowerCase().contains(q) ||
           p.serialNo.toLowerCase().contains(q) ||
@@ -243,6 +252,15 @@ class _ParentPetBottomSheetState
               onTap: _searching ? null : _searchBySerial,
             ),
           ),
+        SpeciesFilterChips(
+          pets: candidates,
+          selectedSpeciesId: _speciesId,
+          onChanged: (id) => setState(() => _speciesId = id),
+          selectedGroupId: _groupId,
+          onGroupChanged: (id) => setState(() => _groupId = id),
+          showCount: false,
+        ),
+        const SizedBox(height: 8),
         Text('내 $_genderKo 개체 ${filtered.length}마리',
             style: AppTextStyles.caption),
         const SizedBox(height: 8),

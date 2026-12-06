@@ -42,6 +42,10 @@ public class PetKeeperRls {
     @Column(name = "sort_order", nullable = false)
     private int sortOrder;
 
+    /** 이 사람이 이 개체를 넣은 그룹 (V5). null = 그룹 없음. 사람마다 따로 */
+    @Column(name = "group_id")
+    private Long groupId;
+
     public static PetKeeperRls of(Long petId, Long userId, PetKeeperRole role, int sortOrder) {
         PetKeeperRls rls = of(petId, userId, role);
         rls.sortOrder = sortOrder;
@@ -62,6 +66,8 @@ public class PetKeeperRls {
     public void promoteToOwner() { this.role = PetKeeperRole.OWNER; }
 
     public void changeSortOrder(int sortOrder) { this.sortOrder = sortOrder; }
+
+    public void changeGroup(Long groupId) { this.groupId = groupId; }
 
     public boolean isOwner() { return role == PetKeeperRole.OWNER; }
 }
