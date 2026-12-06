@@ -57,26 +57,19 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
 
-            <!-- NFC 태그 이름표 딥링크.
-                 태그에는 https://tailog.me/t/{tagCd} 만 굽혀 있고, OS가 이 URL을 열면
-                 autoVerify가 통과한 경우 브라우저를 거치지 않고 이 액티비티로 바로 들어온다.
-                 검증에는 서버의 /.well-known/assetlinks.json 이 필요하다. -->
+            <!-- NFC 태그 이름표 딥링크 — https://tailog.me/t/{tagCd}. 한 필터로 두 길을 받는다.
+                 · VIEW: 링크로 열 때. autoVerify 가 통과하면 브라우저를 거치지 않고 바로 들어온다
+                   (서버의 /.well-known/assetlinks.json 필요).
+                 · NDEF_DISCOVERED: 태그를 폰에 직접 댔을 때. NFC 디스패처는 이걸 먼저 찾고, 받는 앱이
+                   없으면 BROWSABLE 없는 VIEW 로 넘겨 기본 브라우저가 열린다 — 그래서 꼭 있어야 한다.
+                 ⛔ 둘을 다시 나누지 말 것. NDEF 필터를 따로 두면 "https 데이터가 있는데 VIEW·BROWSABLE 이
+                    없다"며 Play Console 딥링크 검사가 실패한다 (2026-12-06). 필터 쪽 카테고리가 더 많아도
+                    매칭되므로 DEFAULT 만 달린 NDEF 인텐트도 이 필터에 그대로 걸린다. -->
             <intent-filter android:autoVerify="true">
                 <action android:name="android.intent.action.VIEW" />
-                <category android:name="android.intent.category.DEFAULT" />
-                <category android:name="android.intent.category.BROWSABLE" />
-                <data android:scheme="https"
-                      android:host="tailog.me"
-                      android:pathPrefix="/t/" />
-            </intent-filter>
-
-            <!-- 태그를 폰에 직접 댔을 때. NFC 디스패처는 NDEF_DISCOVERED 를 먼저 찾고,
-                 받는 앱이 없을 때만 VIEW 로 넘긴다. 그 VIEW 는 BROWSABLE 이 없어 App Links 검증을
-                 타지 않고 기본 브라우저로 간다 — 그래서 위 필터만으로는 assetlinks 가 맞아도 웹이 열렸다.
-                 data 는 VIEW 와 같은 URI 라 flutter_deeplinking 이 그대로 /t/{tagCd} 로 라우팅한다. -->
-            <intent-filter>
                 <action android:name="android.nfc.action.NDEF_DISCOVERED" />
                 <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="https"
                       android:host="tailog.me"
                       android:pathPrefix="/t/" />

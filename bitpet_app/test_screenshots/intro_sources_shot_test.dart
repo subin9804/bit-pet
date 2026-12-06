@@ -1,6 +1,6 @@
 // 소개 3장(assets/intro/*) 폰 목업의 원본 화면 — 빈칸 없이 가짜 데이터를 꽉 채운 컷.
 //
-// 여기서 뽑은 PNG 를 폰 틀에 넣어 assets/intro/intro_records·today·nfc.png 를 굽는다.
+// 여기서 뽑은 PNG 를 폰 틀에 넣어 assets/intro/intro_records·today·share.png 를 굽는다.
 // 다른 화면 테스트의 표본(빈 입양일·로딩 중 기록 등)은 검수용이라 일부러 비워 둔 곳이 있어
 // 소개용은 따로 둔다.
 import 'package:flutter/material.dart';
@@ -13,6 +13,9 @@ import 'package:bitpet_app/features/nfc/presentation/nfc_pet_profile_view.dart';
 import 'package:bitpet_app/features/pet/data/models/pet_models.dart';
 import 'package:bitpet_app/features/pet/presentation/pet_detail_screen.dart';
 import 'package:bitpet_app/features/pet/providers/pet_provider.dart';
+import 'package:bitpet_app/features/pet/share/data/models/share_models.dart';
+import 'package:bitpet_app/features/pet/share/presentation/share_hub_screen.dart';
+import 'package:bitpet_app/features/pet/share/providers/share_provider.dart';
 import 'package:bitpet_app/features/record/data/models/record_models.dart';
 import 'package:bitpet_app/features/record/data/record_repository.dart';
 import 'package:bitpet_app/features/record/providers/record_provider.dart';
@@ -163,7 +166,28 @@ void main() {
     );
   });
 
-  testWidgets('소개 원본 3 — 이름표', (t) async {
+  // 3장은 이름표 → 함께 키우기로 바뀌었다 (2026-12-06). 이름표 원본은 다시 쓸 때를 위해 남긴다.
+  testWidgets('소개 원본 3 — 함께 키우기', (t) async {
+    await shot(t, 'intro_src_share', const ShareHubScreen(), pushed: true,
+        overrides: [
+          myShareCodeProvider.overrideWith((ref) async => 'K7M2QX'),
+          receivedBatchesProvider.overrideWith((ref) async => const []),
+          sharePartnersProvider.overrideWith((ref) async => const [
+                SharePartner(userId: 2, name: '남편', sharedPetCount: 12, autoShare: true),
+                SharePartner(userId: 3, name: '동생', sharedPetCount: 5, autoShare: true),
+                SharePartner(userId: 4, name: '게코하우스', sharedPetCount: 2, autoShare: false),
+              ]),
+        ],
+        before: (t) async {
+          // 맨 위 안내 카드·공유코드를 밀어 올려 '함께 키우는 사람'이 제목 바로 아래 오게
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -470));
+          for (var i = 0; i < 6; i++) {
+            await t.pump(const Duration(milliseconds: 100));
+          }
+        });
+  });
+
+  testWidgets('소개 원본 (예전 3장) — 이름표', (t) async {
     await shot(t, 'intro_src_nfc', NfcPetProfileView(
       profile: NfcPetProfile(
         pet: _tagPet,
