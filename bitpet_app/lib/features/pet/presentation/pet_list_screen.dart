@@ -940,11 +940,7 @@ class _PetCard extends ConsumerWidget {
                 children: [
                   _PetName(pet: pet, scale: scale),
                   const SizedBox(height: 2),
-                  Text(pet.speciesName,
-                      style: AppTextStyles.caption.copyWith(
-                          fontSize: (AppTextStyles.caption.fontSize ?? 13) * scale),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis),
+                  _FitSpecies(pet.speciesName, scale: scale),
                 ],
               ),
             ),
@@ -961,6 +957,50 @@ class _PetCard extends ConsumerWidget {
   Widget _spriteIcon() => Center(
       child: AppIcon(AppIcons.species(pet.speciesSubcategory),
           size: 36 * scale, color: AppColors.ink.withValues(alpha: 0.3)));
+}
+
+/// 갤러리 카드의 종 이름. 칸에 안 들어가면 글자를 조금씩 줄여서 한 줄에 맞춘다.
+///
+/// 3열 카드라 폭이 좁아서, 폰이 작거나 OS 글자 크기를 키우면 '러시안 육지거북' 같은
+/// 7~8글자 종이 '러시안 육지…'로 잘렸다 (2026-12-07 요청). 13 → 최소 10.5 까지만 줄인다.
+/// 그보다 작으면 못 읽으니, 그래도 넘치는 긴 이름은 그때 말줄임.
+class _FitSpecies extends StatelessWidget {
+  final String text;
+  final double scale;
+  const _FitSpecies(this.text, {this.scale = 1});
+
+  static const _max = 13.0;
+  static const _min = 10.5;
+
+  @override
+  Widget build(BuildContext context) {
+    final scaler = MediaQuery.textScalerOf(context);
+    return LayoutBuilder(builder: (context, c) {
+      var size = _max * scale;
+      final floor = _min * scale;
+      while (size > floor) {
+        final tp = TextPainter(
+          text: TextSpan(text: text, style: AppTextStyles.caption.copyWith(fontSize: size)),
+          textScaler: scaler,
+          textDirection: TextDirection.ltr,
+          maxLines: 1,
+        )..layout();
+        final fits = tp.width <= c.maxWidth;
+        tp.dispose();
+        if (fits) break;
+        size -= 0.5 * scale;
+      }
+      // 줄 높이는 원래 크기로 고정 — 글자만 줄고 칸 높이는 그대로라 같은 줄 카드의
+      // 사진 경계가 어긋나지 않는다.
+      return Text(text,
+          style: AppTextStyles.caption.copyWith(fontSize: size),
+          strutStyle: StrutStyle.fromTextStyle(
+              AppTextStyles.caption.copyWith(fontSize: _max * scale),
+              forceStrutHeight: true),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis);
+    });
+  }
 }
 
 /// 개체 이름 — 이별한 개체는 이름 뒤에 🌈 (상세 화면 프로필 배지와 같은 표식).

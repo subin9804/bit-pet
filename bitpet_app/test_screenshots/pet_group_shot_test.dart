@@ -67,6 +67,33 @@ void main() {
         overrides: _ov(), size: const Size(360, 740));
   });
 
+  // 종 이름이 길면 글자를 줄여 한 줄에 맞춘다 — 좁은 폰 + OS 글자 크기 1.15배에서 확인
+  testWidgets('갤러리 — 긴 종 이름', (t) async {
+    final pets = [
+      _pet(1, '루나', 4, '러시안 육지거북', 'TURTLE', 'FEMALE'),
+      _pet(2, '모찌', 2, '크레스티드 게코', 'GECKO', 'MALE'),
+      _pet(3, '보리', 5, '가고일 게코', 'GECKO', 'MALE'),
+      _pet(4, '콩이', 6, '블루텅 스킨크', 'LIZARD', 'UNKNOWN'),
+      _pet(5, '꼬북', 7, '헤르만 육지거북', 'TURTLE', 'FEMALE'),
+      _pet(6, '솔', 8, '오스트레일리안 워터드래곤', 'LIZARD', 'MALE'),
+    ];
+    await shot(
+      t, 'grid_long_species',
+      Builder(
+        builder: (c) => MediaQuery(
+          data: MediaQuery.of(c).copyWith(textScaler: const TextScaler.linear(1.15)),
+          child: const PetListScreen(),
+        ),
+      ),
+      size: const Size(360, 740),
+      overrides: [
+        ...loggedIn(),
+        petRepositoryProvider.overrideWithValue(FakePetRepo(pets)),
+        petGroupRepositoryProvider.overrideWithValue(_FakeGroupRepo()),
+      ],
+    );
+  });
+
   testWidgets('그룹 — 목록 1열', (t) async {
     await shot(t, 'group_list_rows', const PetListScreen(), overrides: _ov(),
         before: (t) async {
