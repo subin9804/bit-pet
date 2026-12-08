@@ -33,15 +33,25 @@ class AuthInterceptor extends Interceptor {
         path.contains('/auth/refresh');
 
     if (err.response?.statusCode == 401 && !isAuthEndpoint) {
+      bool refreshed;
       try {
-        if (await _ensureFreshToken(err.requestOptions)) {
+        refreshed = await _ensureFreshToken(err.requestOptions);
+      } on _RefreshUnavailable {
+        // 서버에 못 닿았다(전파 약함·서버 재시작 중) — 세션이 끝난 게 아니다. 토큰은 두고 이 요청만 실패시킨다.
+        // 예전엔 여기서도 로그아웃했다: NFC 태그로 앱을 깨운 직후 망이 덜 붙어 있으면 그대로 풀렸다 (2026-12-08)
+        return handler.next(err);
+      }
+      if (refreshed) {
+        try {
           final token = await _tokenStorage.getAccessToken();
           err.requestOptions.headers['Authorization'] = 'Bearer $token';
           final response = await _dio.fetch(err.requestOptions);
           return handler.resolve(response);
+        } on DioException catch (e) {
+          return handler.next(e);
         }
-      } catch (_) {}
-      // 갱신도 실패 = 세션이 끝났다. 지우기만 하면 화면이 그대로 남아
+      }
+      // 서버가 refresh 토큰을 거절했다 = 세션이 끝났다. 지우기만 하면 화면이 그대로 남아
       // "로그인은 되어 있는데 아무것도 안 되는" 상태가 되므로 앱에 알린다.
       await _tokenStorage.expireSession();
     }
@@ -61,14 +71,25 @@ class AuthInterceptor extends Interceptor {
     return inFlight;
   }
 
+  /// true = 새 토큰 받음, false = 서버가 거절(세션 끝), [_RefreshUnavailable] = 서버에 못 닿음
   Future<bool> _refreshToken() async {
     final refreshToken = await _tokenStorage.getRefreshToken();
     if (refreshToken == null) return false;
 
-    final response = await _dio.post(
-      '/auth/refresh',
-      data: {'refreshToken': refreshToken},
-    );
+    final Response response;
+    try {
+      response = await _dio.post(
+        '/auth/refresh',
+        data: {'refreshToken': refreshToken},
+      );
+    } on DioException catch (e) {
+      final status = e.response?.statusCode;
+      if (status == null || status >= 500) throw const _RefreshUnavailable();
+      // 거절됐어도 그 사이 다른 곳(알람·NFC 로 새로 뜬 앱 화면 등)이 먼저 갱신해 저장소 토큰이
+      // 바뀌어 있으면 세션은 살아 있다 — 서버는 refresh 토큰을 갱신할 때마다 바꾼다
+      final latest = await _tokenStorage.getRefreshToken();
+      return latest != null && latest != refreshToken;
+    }
     if (response.statusCode == 200) {
       final data = response.data['data'] as Map<String, dynamic>;
       await _tokenStorage.saveTokens(
@@ -79,4 +100,9 @@ class AuthInterceptor extends Interceptor {
     }
     return false;
   }
+}
+
+/// 토큰 갱신 요청이 서버에 닿지 못함 (네트워크·5xx) — 로그아웃 사유가 아니다
+class _RefreshUnavailable implements Exception {
+  const _RefreshUnavailable();
 }

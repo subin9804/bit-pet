@@ -89,7 +89,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
   final _emailCtrl = TextEditingController();
   final _pwCtrl = TextEditingController();
   bool _obscure = true;
-  bool _keepLoggedIn = false;
 
   /// 소셜 로그인 브라우저가 떠 있는 동안. 연타로 창이 여러 개 뜨지 않게 막는다.
   bool _socialBusy = false;
@@ -153,7 +152,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
       await ref.read(authStateProvider.notifier).login(
         _emailCtrl.text.trim(),
         _pwCtrl.text,
-        keepLoggedIn: _keepLoggedIn,
       );
     } finally {
       if (mounted) setState(() => _submitting = false);
@@ -480,19 +478,11 @@ class _LoginScreenState extends ConsumerState<LoginScreen>
 
             const SizedBox(height: AppSpacing.md),
 
-            // ── 로그인 상태 유지 + 비밀번호 찾기 ─────────────
+            // ── 비밀번호 찾기 ─────────────
+            // '로그인 상태 유지' 체크는 없앴다 (2026-12-08 사용자 요청) — 늘 유지한다.
+            // 끄면 토큰을 메모리에만 둬서 앱이 다시 뜰 때마다(NFC 태그로 열 때 포함) 로그인이 풀렸다.
             Row(
               children: [
-                GestureDetector(
-                  onTap: () => setState(() => _keepLoggedIn = !_keepLoggedIn),
-                  child: Row(
-                    children: [
-                      _CheckBox(checked: _keepLoggedIn),
-                      const SizedBox(width: AppSpacing.sm),
-                      Text('로그인 상태 유지', style: AppTextStyles.caption),
-                    ],
-                  ),
-                ),
                 const Spacer(),
                 TextButton(
                   onPressed: () => context.push('/password-reset/request'),
@@ -564,34 +554,6 @@ class _EmailTriggerButton extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-// ─── 체크박스 ────────────────────────────────────────────────────────────
-//
-// 끄고 켠 차이를 **테두리 색까지** 바꿔서 낸다. 예전엔 테두리가 늘 먹색이라
-// 꺼진 상태가 '진한 빈 네모'로 읽혀서, 켠 것보다 더 눈에 띄었다.
-class _CheckBox extends StatelessWidget {
-  final bool checked;
-  const _CheckBox({required this.checked});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: 18,
-      height: 18,
-      decoration: BoxDecoration(
-        color: checked ? AppColors.brandAction : Colors.transparent,
-        border: Border.all(
-          color: checked ? AppColors.brandAction : AppColors.ink3,
-          width: 1.5,
-        ),
-        borderRadius: AppRadius.brSm,
-      ),
-      child: checked
-          ? const Icon(Icons.check, size: 14, color: Colors.white)
-          : null,
     );
   }
 }
