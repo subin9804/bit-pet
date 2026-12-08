@@ -116,39 +116,61 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       margin: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, AppSpacing.md),
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
       padding: const EdgeInsets.all(AppSpacing.lg),
       decoration: AppDecor.cardRaised,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          UserAvatar(
-            imageUrl: profile.profileImageUrl,
-            colorKey: profile.profileColor,
-            size: 56,
-          ),
-          const SizedBox(width: AppSpacing.md),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  profile.nickname,
-                  style: AppTextStyles.heading.copyWith(color: AppColors.ink),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  profile.isMe
-                      ? '내 프로필'
-                      : profile.petsHidden
+          Row(
+            children: [
+              UserAvatar(
+                imageUrl: profile.profileImageUrl,
+                colorKey: profile.profileColor,
+                size: 56,
+              ),
+              const SizedBox(width: AppSpacing.md),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      profile.nickname,
+                      style: AppTextStyles.heading.copyWith(
+                        color: AppColors.ink,
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      profile.isMe
+                          ? '내 프로필'
+                          : profile.petsHidden
                           ? '개체 비공개'
                           : '공개 개체 ${profile.publicPets.length}마리',
-                  style: AppTextStyles.caption,
+                      style: AppTextStyles.caption,
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
+          // 자기소개 (2026-12-07) — 없으면 자리 자체가 없다
+          if (profile.bio != null && profile.bio!.trim().isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            Text(
+              profile.bio!,
+              style: AppTextStyles.body.copyWith(
+                color: AppColors.ink2,
+                height: 1.5,
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -176,9 +198,7 @@ class _PetsTab extends StatelessWidget {
     }
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        for (final p in profile.publicPets) _PublicPetTile(card: p),
-      ],
+      children: [for (final p in profile.publicPets) _PublicPetTile(card: p)],
     );
   }
 }
@@ -190,8 +210,12 @@ class _PublicPetTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final speciesIcon = Center(
-        child: AppIcon(AppIcons.species(card.speciesSubcategory),
-            size: 20, color: AppColors.ink2));
+      child: AppIcon(
+        AppIcons.species(card.speciesSubcategory),
+        size: 20,
+        color: AppColors.ink2,
+      ),
+    );
     return Container(
       margin: const EdgeInsets.only(bottom: AppSpacing.sm),
       decoration: AppDecor.cardRaised,
@@ -200,9 +224,11 @@ class _PublicPetTile extends StatelessWidget {
         child: InkWell(
           borderRadius: AppRadius.brLg,
           // 내 개체면 전체 상세로, 남의 공개 개체면 공개 화면으로
-          onTap: () => context.push(card.isKeeper
-              ? '/pets/${card.petId}'
-              : '/pets/${card.petId}/public'),
+          onTap: () => context.push(
+            card.isKeeper
+                ? '/pets/${card.petId}'
+                : '/pets/${card.petId}/public',
+          ),
           child: Padding(
             padding: const EdgeInsets.all(AppSpacing.md),
             child: Row(
@@ -216,10 +242,12 @@ class _PublicPetTile extends StatelessWidget {
                   ),
                   clipBehavior: Clip.hardEdge,
                   child: card.profileImageUrl != null
-                      ? AppNetworkImage(card.profileImageUrl,
+                      ? AppNetworkImage(
+                          card.profileImageUrl,
                           fit: BoxFit.cover,
                           memWidth: 120,
-                          placeholder: speciesIcon)
+                          placeholder: speciesIcon,
+                        )
                       : speciesIcon,
                 ),
                 const SizedBox(width: AppSpacing.md),
@@ -227,10 +255,13 @@ class _PublicPetTile extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(card.name,
-                          style: AppTextStyles.bodyBold
-                              .copyWith(color: AppColors.ink),
-                          overflow: TextOverflow.ellipsis),
+                      Text(
+                        card.name,
+                        style: AppTextStyles.bodyBold.copyWith(
+                          color: AppColors.ink,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                       const SizedBox(height: 4),
                       Text(
                         card.morphLabel.isEmpty

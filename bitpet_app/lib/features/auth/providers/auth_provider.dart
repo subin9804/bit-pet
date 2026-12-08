@@ -230,6 +230,12 @@ class AuthNotifier extends StateNotifier<AsyncValue<UserProfile?>> {
     state = AsyncValue.data(updated);
   }
 
+  /// 자기소개 변경 — 빈 문자열이면 서버가 지운다(null 저장)
+  Future<void> updateBio(String bio) async {
+    final updated = await _repo.updateMe(bio: bio);
+    state = AsyncValue.data(updated);
+  }
+
   /// 탈퇴 전 미리보기 — 공동 사육자가 있는 개체 목록 (비면 선택지 없이 진행)
   Future<List<SharedPetPreview>> withdrawPreview() => _repo.getWithdrawPreview();
 

@@ -248,6 +248,7 @@ class AuthRepository {
     String? profileImageKey,
     String? profileColor,
     bool? showNicknameInPedigree,
+    String? bio, // 빈 문자열 = 지우기
   }) async {
     final res = await _dio.patch('/auth/me', data: {
       if (nickname != null) 'nickname': nickname,
@@ -255,6 +256,7 @@ class AuthRepository {
       if (profileColor != null) 'profileColor': profileColor,
       if (showNicknameInPedigree != null)
         'showNicknameInPedigree': showNicknameInPedigree,
+      if (bio != null) 'bio': bio,
     });
     final apiRes = ApiResponse.fromJson(
       res.data as Map<String, dynamic>,

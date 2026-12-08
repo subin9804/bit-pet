@@ -462,6 +462,9 @@ class PublicUserProfile {
   final String? profileColor;
   final bool isMe;
 
+  /// 자기소개 (없으면 null)
+  final String? bio;
+
   /// 가계도 닉네임을 비공개로 둔 사람 — 프로필은 열리지만 개체 목록은 비어 온다.
   /// '공개 개체 없음'과 구분해 안내하려고 받는다.
   final bool petsHidden;
@@ -473,6 +476,7 @@ class PublicUserProfile {
     this.profileImageUrl,
     this.profileColor,
     this.isMe = false,
+    this.bio,
     this.petsHidden = false,
     this.publicPets = const [],
   });
@@ -484,6 +488,7 @@ class PublicUserProfile {
         profileImageUrl: json['profileImageUrl'] as String?,
         profileColor: json['profileColor'] as String?,
         isMe: json['isMe'] as bool? ?? false,
+        bio: json['bio'] as String?,
         petsHidden: json['petsHidden'] as bool? ?? false,
         publicPets: (json['publicPets'] as List<dynamic>? ?? [])
             .map((e) => PetCard.fromJson(e as Map<String, dynamic>))

@@ -106,6 +106,10 @@ class UserProfile {
   /// userId도 내리지 않아 남이 내 프로필로 들어올 수 없다
   final bool showNicknameInPedigree;
 
+  /// 자기소개 (최대 150자, 2026-12-07). 이름표 웹 페이지의 사육자 프로필과
+  /// 앱 공개 프로필에 그대로 보인다. 없으면 null
+  final String? bio;
+
   /// 운영자 등급 (SUPER_ADMIN / MODERATOR). 일반 유저는 빈 목록.
   ///
   /// 개체 권한(OWNER/KEEPER)과 다른 축이다 — 이건 서비스 전체에 대한 권한이다.
@@ -132,6 +136,7 @@ class UserProfile {
     required this.userType,
     this.profileColor = 'peach',
     this.showNicknameInPedigree = true,
+    this.bio,
     this.adminRoles = const [],
     this.isChild = false,
     this.communityAllowed = true,
@@ -171,6 +176,7 @@ class UserProfile {
         profileColor: json['profileColor'] as String? ?? 'peach',
         showNicknameInPedigree:
             json['showNicknameInPedigree'] as bool? ?? true,
+        bio: json['bio'] as String?,
         adminRoles: ((json['adminRoles'] as List<dynamic>?) ?? const [])
             .map((e) => e.toString())
             .toList(),
