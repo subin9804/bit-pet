@@ -221,9 +221,8 @@ class _AlertModeRow extends StatelessWidget {
   const _AlertModeRow({required this.value, required this.onChanged});
 
   static String _caption(RoutineAlertMode m) => switch (m) {
-        RoutineAlertMode.sound => '끌 때까지 알람 소리가 울리고, 잠금화면에 알람 화면이 떠요. 무음 모드에서도 들려요',
-        RoutineAlertMode.vibrate => '끌 때까지 진동이 울리고, 잠금화면에 알람 화면이 떠요',
-        RoutineAlertMode.silent => '소리·진동 없이 화면에만 떠요',
+        RoutineAlertMode.sound => '끌 때까지 울리고 잠금화면에 알람 화면이 떠요. 폰 소리 모드를 따라가요',
+        RoutineAlertMode.silent => '한 번만 울려요. 폰 소리 모드를 따라가요',
       };
 
   @override
@@ -238,7 +237,7 @@ class _AlertModeRow extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('울림 방식', style: AppTextStyles.body),
+                  Text('알림 방식', style: AppTextStyles.body),
                   const SizedBox(height: AppSpacing.md),
                   Row(
                     children: [

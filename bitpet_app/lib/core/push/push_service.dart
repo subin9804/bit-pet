@@ -25,7 +25,7 @@ final _localNotifications = FlutterLocalNotificationsPlugin();
 //
 // 서버는 울림 방식을 지원하는 기기(토큰 등록 때 alertCapable=true)에 루틴 알림을
 // **data-only** 로 보낸다. OS 가 대신 띄우는 일반 푸시로는 '끌 때까지 반복'을 만들 수 없어서
-// 앱이 직접 그린다. 방식은 마이페이지 > 알림 설정에서 고르고 기본은 무음(화면에만)이다.
+// 앱이 직접 그린다. 방식은 마이페이지 > 알림 설정에서 고르고 기본은 '푸시 알림'(SILENT)이다.
 //
 // 소리·진동은 Android 8+ 에서 **채널에 묶여** 알림마다 바꿀 수 없다 → 방식마다 채널 하나.
 // ⛔ 채널을 한 번 만들면 소리·진동 설정을 앱이 바꿀 수 없다(사용자 설정이 우선). 바꿔야 하면 새 id 로.
@@ -41,33 +41,31 @@ const _kFlagInsistent = 4;
 
 final _kAlarmVibration = Int64List.fromList([0, 800, 600, 800]);
 
-final _routineSoundChannel = AndroidNotificationChannel(
-  'routine_alert_sound',
-  '루틴 알림 · 벨소리',
-  description: '끌 때까지 알람 소리와 진동이 울려요',
+/// '알람' 방식 — 끌 때까지 반복 + 잠금화면 알람 화면 (2026-12-08).
+///
+/// **폰 소리 모드를 따른다**: 알림 음량(usage=notification)으로 울려서 벨소리 모드면 소리+진동,
+/// 진동 모드면 진동만, 무음이면 소리·진동 없이 화면만 켜진다. 사용자 요청 — 폰을 무음으로 두면 안 울려야 한다.
+/// 예전 'routine_alert_sound'(알람 음량 → 무음이어도 울림)·'routine_alert_vibrate' 두 채널은 이 하나로 합쳤다.
+/// 채널 소리 설정은 만든 뒤 못 바꿔서 새 id 로 만들고 옛 채널은 지운다.
+final _routineAlarmChannel = AndroidNotificationChannel(
+  'routine_alert_alarm',
+  '루틴 알림 · 알람',
+  description: '끌 때까지 반복해서 울려요. 폰 소리 모드를 따라요',
   importance: Importance.max,
   sound: const UriAndroidNotificationSound('content://settings/system/alarm_alert'),
-  // 알람 음량으로 울린다 — 휴대폰이 무음·진동 모드여도 들린다
-  audioAttributesUsage: AudioAttributesUsage.alarm,
+  audioAttributesUsage: AudioAttributesUsage.notification,
+  enableVibration: true,
   vibrationPattern: _kAlarmVibration,
 );
 
-final _routineVibrateChannel = AndroidNotificationChannel(
-  'routine_alert_vibrate',
-  '루틴 알림 · 진동',
-  description: '끌 때까지 진동이 울려요',
-  importance: Importance.max,
-  playSound: false,
-  vibrationPattern: _kAlarmVibration,
-);
-
+/// '푸시 알림' 방식 — 다른 앱 알림처럼 폰 기본 알림음·진동으로 한 번 울린다 (2026-12-08).
+/// 예전 'routine_alert_silent'(소리·진동 끔)은 '무음'이 헷갈린다는 제보로 없앴다.
+/// 채널 소리 설정은 만든 뒤 못 바꿔서 새 id 로 만들고 옛 채널은 지운다.
 const _routineSilentChannel = AndroidNotificationChannel(
-  'routine_alert_silent',
-  '루틴 알림 · 무음',
-  description: '소리·진동 없이 화면에만 떠요',
+  'routine_alert_push',
+  '루틴 알림 · 푸시',
+  description: '다른 앱 알림처럼 한 번 울려요',
   importance: Importance.high,
-  playSound: false,
-  enableVibration: false,
 );
 
 Future<void> _createChannels(FlutterLocalNotificationsPlugin plugin) async {
@@ -80,8 +78,11 @@ Future<void> _createChannels(FlutterLocalNotificationsPlugin plugin) async {
     description: _kChannelDescription,
     importance: Importance.high,
   ));
-  for (final ch in [_routineSoundChannel, _routineVibrateChannel, _routineSilentChannel]) {
+  for (final ch in [_routineAlarmChannel, _routineSilentChannel]) {
     await android.createNotificationChannel(ch);
+  }
+  for (final old in ['routine_alert_silent', 'routine_alert_sound', 'routine_alert_vibrate']) {
+    await android.deleteNotificationChannel(channelId: old);
   }
 }
 
@@ -93,8 +94,8 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
   final data = m.data;
   final mode = data['alertMode'];
   final ch = switch (mode) {
-    'SOUND' => _routineSoundChannel,
-    'VIBRATE' => _routineVibrateChannel,
+    // VIBRATE 는 예전 '알람 진동' — 이제 '알람' 하나로 합쳐 진동 여부는 폰 모드가 정한다
+    'SOUND' || 'VIBRATE' => _routineAlarmChannel,
     _ => _routineSilentChannel,
   };
   final ringing = mode == 'SOUND' || mode == 'VIBRATE';

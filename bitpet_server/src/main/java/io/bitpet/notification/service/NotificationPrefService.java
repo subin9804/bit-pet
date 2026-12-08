@@ -60,7 +60,7 @@ public class NotificationPrefService {
                 .orElse(true);
     }
 
-    /** 루틴 알림 울림 방식. 행이 없으면 기본값(무음). */
+    /** 루틴 알림 울림 방식. 행이 없으면 기본값(SILENT = 푸시 알림). */
     @Transactional(readOnly = true)
     public RoutineAlertMode routineAlertMode(Long userId) {
         return prefRepository.findById(userId)

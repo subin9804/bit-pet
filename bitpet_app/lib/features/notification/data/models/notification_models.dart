@@ -15,18 +15,21 @@ enum NotificationStatus { PENDING, SENT, FAILED, READ, SKIPPED }
 /// 화면에는 한 목록이지만 저장 위치가 셋으로 갈린다 — 종류별 토글은 알림 설정 테이블,
 /// [system]은 끌 수 없는 상수, [marketing]은 약관 동의 이력이다.
 /// 루틴 알림 울림 방식 (2026-12-03). 서버 RoutineAlertMode 와 같은 값.
+/// 2026-12-08: '무음'이 헷갈린다는 제보로 SILENT 를 '푸시 알림'(폰 알림 설정대로 한 번 울림)으로 바꿨다.
+/// 서버 코드값(SILENT)은 그대로 둔다 — 이미 저장된 설정이 있다.
 enum RoutineAlertMode {
-  sound('SOUND', '벨소리'),
-  vibrate('VIBRATE', '진동'),
-  silent('SILENT', '무음');
+  silent('SILENT', '푸시 알림'),
+  sound('SOUND', '알람');
 
   final String code;
   final String label;
   const RoutineAlertMode(this.code, this.label);
 
-  /// 모르는 값·구버전 서버는 기본값(무음)
-  static RoutineAlertMode fromCode(String? code) =>
-      values.firstWhere((m) => m.code == code, orElse: () => silent);
+  /// 모르는 값·구버전 서버는 기본값(푸시 알림)
+  /// 예전 'VIBRATE'(알람 진동)는 '알람'으로 합쳤다 (2026-12-08) — 진동 여부는 폰 모드가 정한다
+  static RoutineAlertMode fromCode(String? code) => code == 'VIBRATE'
+      ? sound
+      : values.firstWhere((m) => m.code == code, orElse: () => silent);
 }
 
 class NotificationPref {

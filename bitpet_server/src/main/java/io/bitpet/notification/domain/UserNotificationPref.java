@@ -40,7 +40,7 @@ public class UserNotificationPref extends BaseTimeEntity {
     @Column(name = "post_like", nullable = false)
     private boolean postLike = true;
 
-    /** 루틴 알림 울림 방식 (V3). 기본 무음 — 화면에만 뜬다. */
+    /** 루틴 알림 울림 방식 (V3). 기본 SILENT — 앱에선 "푸시 알림"(폰 알림 설정대로 한 번 울림, 2026-12-08). */
     @Enumerated(EnumType.STRING)
     @Column(name = "routine_alert_mode", nullable = false, length = 10)
     private RoutineAlertMode routineAlertMode = RoutineAlertMode.SILENT;

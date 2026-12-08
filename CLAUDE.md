@@ -702,6 +702,7 @@ private Map<String, Object> extraData;
   - 포그라운드 알림은 OS가 안 띄우므로 `flutter_local_notifications`로 직접 표시
   - 🚨 **MainActivity 에 `FLUTTER_NOTIFICATION_CLICK` intent-filter 필수** (2026-11-13). 서버가 notification 페이로드에 `click_action` 을 실어 보내서,
     받는 액티비티가 없으면 **알림을 눌러도 앱이 열리지 않는다**
+  - **알림 방식 2개** (2026-12-08 사용자 요청 — '무음'이 헷갈리고, 폰이 무음이면 안 울려야 한다): **푸시 알림**(SILENT, 채널 `routine_alert_push`, 한 번 울림) · **알람**(SOUND, 채널 `routine_alert_alarm`, 끌 때까지 반복 + 알람 화면). 둘 다 **폰 소리 모드를 따른다** — 알람 채널도 usage=notification 이라 무음이면 화면만 켜진다. ⛔ usage=alarm 으로 되돌리지 말 것. 예전 VIBRATE 는 앱이 '알람'으로 읽는다(서버 값·enum 그대로). 옛 채널(silent·sound·vibrate)은 앱 시작 때 지운다
   - **루틴 알람 화면** (2026-12-08, Android): 알림만으로는 어디를 눌러야 꺼지는지 모르겠다는 제보로 추가.
     - 알림 버튼: **끄기**(앱 안 열고 지움 → 반복 울림도 멈춤) · 울림 방식 바꾸기. 본문을 누르면 `/routine-alarm`(`RoutineAlarmScreen`)
     - 벨소리·진동 방식은 `fullScreenIntent` 로 **잠금화면 위에 알람 화면**이 뜬다(폰 사용 중이면 OS 가 상단 배너로만). 앱을 보고 있을 때 오면 앱이 직접 화면을 연다
