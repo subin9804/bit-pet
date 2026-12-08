@@ -133,12 +133,12 @@ public class TagLandingController {
                         + "<i>" + escape(relativeDay(pet.latestWeightAt())) + "</i></b>"
                 : "<b class=\"none\">-</b>"));
 
-        // 갤러리 — 3열 정사각. 누르면 사진만 크게(새 탭)
+        // 갤러리 — 3열 정사각. 누르면 페이지 안에서 크게 본다 (2026-12-08 — 새 탭으로 열면 주소창에
+        // S3 주소가 그대로 드러났다). 스크립트는 page() 끝의 보기 화면(#lb)
         StringBuilder gallery = new StringBuilder();
         for (String url : pet.galleryUrls()) {
-            String u = escape(url);
-            gallery.append("<a class=\"shot\" href=\"").append(u).append("\" target=\"_blank\" rel=\"noopener\">")
-                   .append("<img src=\"").append(u).append("\" alt=\"\" loading=\"lazy\"></a>");
+            gallery.append("<button type=\"button\" class=\"shot\" aria-label=\"사진 크게 보기\">")
+                   .append("<img src=\"").append(escape(url)).append("\" alt=\"\" loading=\"lazy\"></button>");
         }
 
         // 부모 — 몸무게 카드 바로 밑, 아빠·엄마가 반 칸씩 한 줄 (2026-12-08). 등록 안 된 쪽도 칸을 남기고 "-".
@@ -454,7 +454,8 @@ public class TagLandingController {
                     .section { margin:24px 4px 8px; font-size:12px; font-weight:700; color:var(--ink3); }
                     /* 사진마다 둥글린다 (2026-12-08) — 격자 상자만 둥글리면 사진이 1~2장일 때 왼쪽 모서리만 둥글었다 */
                     .gallery { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
-                    .shot { aspect-ratio:1; background:#fff; display:block; border-radius:12px; overflow:hidden; }
+                    .shot { aspect-ratio:1; background:#fff; display:block; border-radius:12px; overflow:hidden;
+                            border:0; padding:0; cursor:zoom-in; width:100%%; }
                     .shot img { width:100%%; height:100%%; object-fit:cover; display:block; }
                     .bio { padding:16px; font-size:15px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
                     .pets { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
@@ -494,6 +495,22 @@ public class TagLandingController {
                     .store.soon em { word-break:keep-all; }
                     a.store:active { opacity:.85; }
                     footer { padding:16px 24px 32px; font-size:12px; color:var(--ink3); text-align:center; }
+                    /* 사진 저장 막기 (2026-12-08 사용자 요청) — 길게 누르기 메뉴·드래그·우클릭(스크립트).
+                       스크린샷까지는 못 막는다. 주소를 빼 가도 presigned 라 15분 뒤 만료 */
+                    img { -webkit-touch-callout:none; -webkit-user-select:none; user-select:none; -webkit-user-drag:none; }
+                    /* 사진 크게 보기 */
+                    .lb { position:fixed; inset:0; z-index:50; background:rgba(8,12,10,.94);
+                          display:flex; align-items:center; justify-content:center; touch-action:pan-y; }
+                    .lb[hidden] { display:none; }
+                    .lb img { max-width:100vw; max-height:86vh; object-fit:contain; display:block; }
+                    .lb button { position:absolute; border:0; background:rgba(255,255,255,.12); color:#fff;
+                                 width:44px; height:44px; border-radius:50%%; font:inherit; font-size:22px; line-height:1;
+                                 cursor:pointer; display:flex; align-items:center; justify-content:center; }
+                    .lb .x { top:14px; right:14px; }
+                    .lb .prev { left:12px; top:50%%; margin-top:-22px; }
+                    .lb .next { right:12px; top:50%%; margin-top:-22px; }
+                    .lb .count { position:absolute; left:0; right:0; bottom:22px; text-align:center;
+                                 font-size:13px; color:rgba(255,255,255,.7); }
                   </style>
                 </head>
                 <body>
@@ -505,6 +522,65 @@ public class TagLandingController {
                     <div class="stores">%s</div>
                   </div></section>
                   <footer>%s</footer>
+                  <div class="lb" id="lb" hidden>
+                    <img alt="">
+                    <button type="button" class="x" aria-label="닫기">&times;</button>
+                    <button type="button" class="prev" aria-label="이전 사진">&lsaquo;</button>
+                    <button type="button" class="next" aria-label="다음 사진">&rsaquo;</button>
+                    <span class="count"></span>
+                  </div>
+                  <script>
+                  (function () {
+                    function noSave(e) { if (e.target.tagName === 'IMG') e.preventDefault(); }
+                    document.addEventListener('contextmenu', noSave);
+                    document.addEventListener('dragstart', noSave);
+
+                    var shots = [].slice.call(document.querySelectorAll('.shot img'));
+                    if (!shots.length) return;
+                    var lb = document.getElementById('lb'), big = lb.querySelector('img'),
+                        count = lb.querySelector('.count'), at = 0, x0 = null;
+                    var many = shots.length > 1;
+                    lb.querySelector('.prev').hidden = !many;
+                    lb.querySelector('.next').hidden = !many;
+
+                    function show(i) {
+                      if (i < 0) i = shots.length - 1;
+                      if (i >= shots.length) i = 0;
+                      at = i;
+                      big.src = shots[i].currentSrc || shots[i].src;
+                      count.textContent = many ? (i + 1) + ' / ' + shots.length : '';
+                    }
+                    function open(i) {
+                      show(i);
+                      lb.hidden = false;
+                      document.body.style.overflow = 'hidden';
+                      history.pushState({ lb: 1 }, '');   // 뒤로 가기로 닫힌다
+                    }
+                    function hide() { lb.hidden = true; document.body.style.overflow = ''; }
+                    function close() { if (history.state && history.state.lb) history.back(); else hide(); }
+
+                    shots.forEach(function (img, i) {
+                      img.parentNode.addEventListener('click', function () { open(i); });
+                    });
+                    window.addEventListener('popstate', hide);
+                    lb.querySelector('.x').addEventListener('click', close);
+                    lb.querySelector('.prev').addEventListener('click', function (e) { e.stopPropagation(); show(at - 1); });
+                    lb.querySelector('.next').addEventListener('click', function (e) { e.stopPropagation(); show(at + 1); });
+                    lb.addEventListener('click', function (e) { if (e.target === lb) close(); });
+                    document.addEventListener('keydown', function (e) {
+                      if (lb.hidden) return;
+                      if (e.key === 'Escape') close();
+                      if (e.key === 'ArrowLeft') show(at - 1);
+                      if (e.key === 'ArrowRight') show(at + 1);
+                    });
+                    lb.addEventListener('touchstart', function (e) { x0 = e.touches[0].clientX; }, { passive: true });
+                    lb.addEventListener('touchend', function (e) {
+                      if (x0 === null || !many) return;
+                      var dx = e.changedTouches[0].clientX - x0; x0 = null;
+                      if (Math.abs(dx) > 50) show(at + (dx < 0 ? 1 : -1));
+                    });
+                  })();
+                  </script>
                 </body>
                 </html>
                 """.formatted(title, body, stores, footerLead);
