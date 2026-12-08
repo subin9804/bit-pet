@@ -6,6 +6,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/upload/image_source_sheet.dart';
+import '../../../core/widgets/app_memo_field.dart';
 import '../../../core/widgets/app_sheet.dart';
 import '../../../core/widgets/confirm_modal.dart';
 import '../../../core/widgets/empty_state.dart';
@@ -802,29 +803,29 @@ class _BioSheetState extends ConsumerState<_BioSheet> {
       primaryLabel: '저장',
       onPrimary: _canSave ? _save : null,
       busy: _busy,
-      child: SheetCard(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            PaleTextField(
-              controller: _ctrl,
-              placeholder: '키우는 종, 사육 경력, 분양 문의 방법 등',
-              maxLines: 4,
-              onChanged: (_) => setState(() {}),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Align(
-              alignment: Alignment.centerRight,
-              child: Text(
-                '$len/$_max',
-                style: AppTextStyles.caption.copyWith(
-                  color: _tooLong ? AppColors.error : AppColors.ink3,
-                ),
+      // 메모 입력칸과 같은 칸 (2026-12-08 사용자 요청) — 흰 카드 안에 밑줄 칸을 넣었더니 어색했다
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          AppMemoField(
+            controller: _ctrl,
+            hintText: '키우는 종, 사육 경력, 분양 문의 방법 등',
+            minLines: 4,
+            maxLines: 6,
+            onChanged: (_) => setState(() {}),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+          Align(
+            alignment: Alignment.centerRight,
+            child: Text(
+              '$len/$_max',
+              style: AppTextStyles.caption.copyWith(
+                color: _tooLong ? AppColors.error : AppColors.ink3,
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
