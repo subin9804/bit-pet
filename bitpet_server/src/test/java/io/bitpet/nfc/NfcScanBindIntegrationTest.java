@@ -122,12 +122,12 @@ class NfcScanBindIntegrationTest extends IntegrationTestBase {
         assertThat(shown.isMe()).isFalse();
 
         // 가계도 닉네임을 감춘 사람 — userId 가 남으면 앱이 프로필로 가 버린다
-        authService.updateMe(owner, new io.bitpet.auth.dto.UpdateMeRequest(null, null, null, false));
+        authService.updateMe(owner, new io.bitpet.auth.dto.UpdateMeRequest(null, null, null, false, null));
         var hidden = nfcTagService.profile(stranger, tagCd).owner();
         assertThat(hidden.userId()).isNull();
         assertThat(hidden.nickname()).isEqualTo("비공개");
 
-        authService.updateMe(owner, new io.bitpet.auth.dto.UpdateMeRequest(null, null, null, true));
+        authService.updateMe(owner, new io.bitpet.auth.dto.UpdateMeRequest(null, null, null, true, null));
         blockService.block(owner, stranger);
         assertThat(nfcTagService.profile(stranger, tagCd).owner().userId()).isNull();
     }

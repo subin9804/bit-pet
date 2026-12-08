@@ -556,6 +556,7 @@ public class PetService {
                 user.getName(),
                 s3Service.resolveUrl(user.getProfileImageUrl()),
                 user.getProfileColor(),
+                user.getBio(),
                 isMe,
                 petsHidden,
                 publicPets.stream()

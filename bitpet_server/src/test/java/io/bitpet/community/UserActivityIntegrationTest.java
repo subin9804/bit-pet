@@ -73,7 +73,7 @@ class UserActivityIntegrationTest extends IntegrationTestBase {
     void 가계도_닉네임_비공개여도_프로필은_열리고_개체만_비운다() {
         Long owner = signup();
         Long viewer = signup();
-        authService.updateMe(owner, new UpdateMeRequest(null, null, null, false));
+        authService.updateMe(owner, new UpdateMeRequest(null, null, null, false, null));
 
         var profile = petService.getUserProfile(viewer, owner);
         assertThat(profile.petsHidden()).isTrue();

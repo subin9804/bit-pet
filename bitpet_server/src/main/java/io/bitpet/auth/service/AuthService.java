@@ -264,6 +264,9 @@ public class AuthService {
         if (req.showNicknameInPedigree() != null) {
             user.changeShowNicknameInPedigree(req.showNicknameInPedigree());
         }
+        if (req.bio() != null) {
+            user.changeBio(req.bio());
+        }
         // getMe 와 같은 모양으로 내려야 한다. 여기서 등급을 빼면 앱이 프로필을 수정한 직후
         // 상태를 이 응답으로 덮어쓰면서 운영자 표시가 사라진다 (다시 로그인해야 돌아온다).
         return UserResponse.from(user, s3Service.resolveUrl(user.getProfileImageUrl()),

@@ -113,6 +113,10 @@ public class UserMst extends BaseTimeEntity {
     @Column(name = "community_enabled", nullable = false)
     private boolean communityEnabled = false;
 
+    /** 자기소개 (V6). 공개 프로필에 그대로 보인다 — 비우면 null */
+    @Column(name = "bio", length = 150)
+    private String bio;
+
     @Column(name = "deleted_at")
     private Instant deletedAt;
 
@@ -201,6 +205,12 @@ public class UserMst extends BaseTimeEntity {
         if (profileColor != null && !profileColor.isBlank()) {
             this.profileColor = profileColor;
         }
+    }
+
+    /** 앞뒤 공백을 걷고, 비면 지운다(null) */
+    public void changeBio(String bio) {
+        String v = bio == null ? null : bio.strip();
+        this.bio = (v == null || v.isEmpty()) ? null : v;
     }
 
     public void changeShowNicknameInPedigree(boolean show) {

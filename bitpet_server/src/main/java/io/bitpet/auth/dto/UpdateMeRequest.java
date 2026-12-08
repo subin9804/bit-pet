@@ -12,5 +12,7 @@ public record UpdateMeRequest(
         /** 프로필 색 팔레트 키. 사진이 있으면 테두리 색이 된다 */
         @Size(max = 20) String profileColor,
         /** 가계도·개체 카드에 내 닉네임을 노출할지. false 면 '비공개'로 치환되고 프로필 이동 불가 */
-        Boolean showNicknameInPedigree
+        Boolean showNicknameInPedigree,
+        /** 자기소개 (V6). null 이면 그대로, 빈 문자열이면 지운다. 공개 프로필에 보인다 */
+        @Size(max = 150) String bio
 ) {}

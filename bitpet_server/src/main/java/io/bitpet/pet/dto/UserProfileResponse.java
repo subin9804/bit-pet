@@ -17,6 +17,8 @@ public record UserProfileResponse(
         String nickname,
         String profileImageUrl,
         String profileColor,
+        /** 자기소개 (V6). 없으면 null */
+        String bio,
         boolean isMe,
         boolean petsHidden,
         List<PetCardResponse> publicPets

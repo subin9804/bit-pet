@@ -8,6 +8,8 @@ import io.bitpet.nfc.domain.TagStockStatus;
 import io.bitpet.nfc.dto.MyTagResponse;
 import io.bitpet.nfc.dto.NfcPetProfileResponse;
 import io.bitpet.nfc.dto.NfcScanResponse;
+import io.bitpet.nfc.dto.LandingOwner;
+import io.bitpet.nfc.dto.LandingProfile;
 import io.bitpet.nfc.dto.TagLandingPet;
 import io.bitpet.nfc.dto.TagResolveResponse;
 import io.bitpet.pet.dto.PetOwnerResponse;
@@ -59,7 +61,6 @@ public class NfcTagService {
     private final io.bitpet.auth.repository.UserMstRepository userRepository;  // 랜딩 페이지 주인 닉네임
     private final io.bitpet.pet.repository.PetRelationRlsRepository relationRepository;  // 랜딩 페이지 부모
     private final io.bitpet.community.service.BlockService blockService;          // 이름표 프로필 소유자 — 차단 관계면 감춘다
-    private final org.springframework.jdbc.core.JdbcTemplate jdbc;             // 랜딩 페이지 마지막 기록
 
     // -------------------------------------------------------------------------
     // 조회
@@ -164,11 +165,11 @@ public class NfcTagService {
     }
 
     /**
-     * 미설치자 랜딩 페이지용 — 이름·종·모프·성별·대표 사진 + 주인 닉네임 + 마지막 기록(종류·시점).
-     * 없거나 미연결이거나 차단됐거나 고아면 empty.
+     * 이름표 웹 페이지({@code /t/{tagCd}})용. 없거나 미연결이거나 차단됐거나 고아면 empty.
      *
-     * <p><b>기록은 종류와 시점만이다.</b> 체중 값·급여 내용·메모 본문은 담지 않는다 —
-     * 이 페이지는 코드만 알면 로그인 없이 열리므로 "돌봐지고 있다"는 사실까지만 보여준다.
+     * <p><b>비공개 개체도 연다</b> — 실물 이름표를 손에 쥔 사람만 닿는 경로다(코드는 6자 랜덤).
+     * 담는 범위는 {@link TagLandingPet} 참고 (2026-12-07 갤러리·최신 체중·사육자 프로필 링크 추가,
+     * 마지막 기록 줄 제거).
      *
      * <p>주인 닉네임은 가계도와 같은 규칙을 쓴다({@code show_nickname_in_pedigree}).
      * 거기서 숨긴 사람이 이름표에서는 드러나면 설정의 의미가 없다.
@@ -179,29 +180,95 @@ public class NfcTagService {
                 .map(NfcTagMst::getPetId)
                 .flatMap(petRepository::findById)
                 .filter(pet -> !pet.isOrphaned())
-                .map(pet -> {
-                    LastRecord last = lastRecordOf(pet.getId());
-                    return new TagLandingPet(
-                            pet.getName(),
-                            pet.getSpecies() != null ? pet.getSpecies().getNameKo() : null,
-                            pet.getMorphs().stream()
-                                    .map(m -> m.getMorph().getNameKo())
-                                    .filter(java.util.Objects::nonNull)
-                                    .toList(),
-                            switch (pet.getGender()) {
-                                case MALE   -> "수컷";
-                                case FEMALE -> "암컷";
-                                case null, default -> null;
-                            },
-                            resolvePhotoUrl(pet),
-                            resolveOwnerName(pet.getId()),
-                            last == null ? null : last.label(),
-                            last == null ? null : last.at(),
-                            parentsOf(pet));
-                });
+                .map(this::landingOf);
     }
 
-    private record LastRecord(String label, java.time.Instant at) {}
+    /**
+     * 공개 개체 웹 페이지({@code /p/{serialNo}}, 2026-12-07) — 부모 사진·사육자 프로필의 개체 목록에서
+     * 넘어오는 자리다. 이름표가 없는 개체도 있으니 일련번호로 연다.
+     *
+     * <p>⛔ <b>공개 개체({@code private_yn = 'N'})만.</b> 일련번호는 가계도·검색에 이미 보이는 값이라
+     * 이름표 코드처럼 "손에 쥔 사람만" 이 성립하지 않는다. 비공개면 empty — 있는지조차 알리지 않는다.
+     */
+    public Optional<TagLandingPet> peekPublicPet(String serialNo) {
+        if (serialNo == null || serialNo.isBlank() || serialNo.length() > 8) return Optional.empty();
+        return petRepository.findBySerialNo(serialNo.strip().toUpperCase())
+                .filter(pet -> "N".equals(pet.getPrivateYn()))
+                .filter(pet -> !pet.isOrphaned())
+                .map(this::landingOf);
+    }
+
+    /**
+     * 사육자 웹 프로필({@code /u/{userId}}, 2026-12-07). 앱 공개 프로필과 같은 범위 — 공개 개체만.
+     *
+     * <p>닉네임을 감춘 사람은 empty. 앱에선 프로필을 열고 개체만 비우지만(커뮤니티에선 닉네임이 원래
+     * 보이므로), 웹은 그 경로가 없다 — 여기 닿는 건 개체 페이지의 사육자 링크뿐인데 그 링크가
+     * 애초에 안 붙는다. 주소를 직접 친 경우에도 열지 않는다.
+     */
+    public Optional<LandingProfile> peekProfile(Long userId) {
+        return userRepository.findById(userId)
+                .filter(io.bitpet.auth.domain.UserMst::isShowNicknameInPedigree)
+                .map(u -> new LandingProfile(
+                        u.getId(),
+                        u.getName(),
+                        s3Service.resolveUrl(u.getProfileImageUrl()),
+                        u.getProfileColor(),
+                        u.getBio(),
+                        petRepository.findAllByUserIdAndPrivateYn(u.getId(), "N").stream()
+                                .filter(p -> !p.isOrphaned())
+                                .sorted(java.util.Comparator.comparing(PetMst::getId).reversed())
+                                .map(p -> new LandingProfile.Pet(
+                                        p.getSerialNo(),
+                                        p.getName(),
+                                        p.getSpecies() != null ? p.getSpecies().getNameKo() : null,
+                                        genderLabel(p),
+                                        resolvePhotoUrl(p)))
+                                .toList()));
+    }
+
+    private TagLandingPet landingOf(PetMst pet) {
+        var weight = weightRepository.findAllByPetIdInOrderByMeasuredAtDesc(
+                        List.of(pet.getId()), org.springframework.data.domain.PageRequest.of(0, 1))
+                .stream().findFirst();
+        return new TagLandingPet(
+                pet.getName(),
+                pet.getSpecies() != null ? pet.getSpecies().getNameKo() : null,
+                morphNamesOf(pet),
+                genderLabel(pet),
+                resolvePhotoUrl(pet),
+                galleryOf(pet.getId()),
+                weight.map(w -> w.getWeightG().doubleValue()).orElse(null),
+                weight.map(io.bitpet.record.domain.WeightDtl::getMeasuredAt).orElse(null),
+                landingOwnerOf(pet.getId()),
+                parentsOf(pet));
+    }
+
+    private static List<String> morphNamesOf(PetMst pet) {
+        return pet.getMorphs().stream()
+                .map(m -> m.getMorph().getNameKo())
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
+
+    private static String genderLabel(PetMst pet) {
+        return switch (pet.getGender()) {
+            case MALE   -> "수컷";
+            case FEMALE -> "암컷";
+            case null, default -> null;
+        };
+    }
+
+    /** 갤러리 — 앱 갤러리와 같은 순서(최근 올린 순). 웹은 썸네일로 충분하다. 30장에서 끊는다 */
+    private List<String> galleryOf(Long petId) {
+        return photoRepository
+                .findAllByEntityTypeAndEntityIdOrderByDisplayOrderAscCreatedAtDescIdDesc(
+                        io.bitpet.photo.domain.EntityType.PET, petId)
+                .stream()
+                .limit(30)
+                .map(p -> s3Service.resolveUrl(p.displayKey()))
+                .filter(java.util.Objects::nonNull)
+                .toList();
+    }
 
     /**
      * 부모 개체 — 아빠·엄마 순. 등록된 게 없으면 빈 목록.
@@ -216,10 +283,12 @@ public class NfcTagService {
      *   <li>부모가 <b>공개 개체</b>({@code private_yn = 'N'}) — 주인이 전체 검색 노출을 이미 허용했다</li>
      *   <li>부모의 주인이 <b>이 개체의 주인과 같다</b> — 자기 정보를 자기 이름표에 싣는 것뿐이다</li>
      * </ul>
-     * 모프는 혈통에서 가장 값어치 있는 정보라 브리더에게는 이게 핵심인데, 동시에 남의 작업물이기도 하다.
+     * <b>사진과 개체 페이지 링크는 공개 개체일 때만</b> (2026-12-07) — 링크 끝의 {@code /p/} 페이지가
+     * 공개 개체만 열기 때문이기도 하다.
      *
      * <p>소프트 삭제된 부모는 {@code @SQLRestriction} 이 걸러준다. 고아 개체(주인 탈퇴)는
      * <b>남긴다</b> — 익명화 보존의 목적 자체가 혈통 식별이고, 이름은 그래서 살려둔 값이다.
+     * 고아 부모는 공개여도 링크를 달지 않는다({@code /p/} 가 고아를 열지 않는다).
      */
     private List<io.bitpet.nfc.dto.TagLandingParent> parentsOf(PetMst pet) {
         Long ownerId = petKeeperService.ownerIdOf(pet.getId()).orElse(null);
@@ -228,59 +297,36 @@ public class NfcTagService {
                 .sorted(java.util.Comparator.comparing(r -> r.getRelationType().name()))  // FATHER → MOTHER
                 .map(rel -> {
                     PetMst parent = rel.getParentPet();
-                    boolean showMorphs = "N".equals(parent.getPrivateYn())
+                    boolean isPublic = "N".equals(parent.getPrivateYn());
+                    boolean linkable = isPublic && !parent.isOrphaned();
+                    boolean showMorphs = isPublic
                             || (ownerId != null
                                 && petKeeperService.ownerIdOf(parent.getId())
                                         .map(ownerId::equals).orElse(false));
                     return new io.bitpet.nfc.dto.TagLandingParent(
                             rel.getRelationType() == io.bitpet.pet.domain.RelationType.FATHER ? "아빠" : "엄마",
                             parent.getName(),
-                            showMorphs
-                                    ? parent.getMorphs().stream()
-                                            .map(m -> m.getMorph().getNameKo())
-                                            .filter(java.util.Objects::nonNull)
-                                            .toList()
-                                    : List.of());
+                            showMorphs ? morphNamesOf(parent) : List.of(),
+                            linkable ? resolvePhotoUrl(parent) : null,
+                            linkable ? parent.getSerialNo() : null);
                 })
                 .toList();
     }
 
     /**
-     * 주인 닉네임. 숨김 설정이면 {@code "비공개"}, 주인을 특정할 수 없으면 null.
+     * 사육자 한 줄. 닉네임 숨김이면 "비공개"(링크·사진 없음), 주인을 특정할 수 없으면 null.
      *
      * <p>판정 소스는 {@code pet_keeper_rls}(OWNER)다. ⛔ {@code pet_mst.user_id} 를 쓰지 말 것 —
      * 표시용 비정규화 값이라 소유권 이전 뒤에 옛 주인이 남을 수 있다.
      */
-    private String resolveOwnerName(Long petId) {
+    private LandingOwner landingOwnerOf(Long petId) {
         return petKeeperService.ownerIdOf(petId)
                 .flatMap(userRepository::findById)
-                .map(u -> u.isShowNicknameInPedigree() ? u.getName() : "비공개")
+                .map(u -> u.isShowNicknameInPedigree()
+                        ? new LandingOwner(u.getId(), u.getName(),
+                                s3Service.resolveUrl(u.getProfileImageUrl()), u.getProfileColor())
+                        : new LandingOwner(null, "비공개", null, u.getProfileColor()))
                 .orElse(null);
-    }
-
-    /**
-     * 마지막 기록의 종류와 시점. 기록이 하나도 없으면 null.
-     *
-     * <p>UNION ALL 후 1건만 뽑는다. 종류별 테이블이 각각 {@code (pet_id, 시각)} 인덱스를 갖고 있어
-     * 네 갈래 모두 인덱스 스캔의 첫 행만 읽는다. 합사·산란은 제외했다 —
-     * 번식 활동은 공개 이름표에 띄울 성질이 아니다.
-     */
-    private LastRecord lastRecordOf(Long petId) {
-        String sql = """
-                SELECT label, logged_at FROM (
-                    SELECT '체중' AS label, measured_at AS logged_at FROM weight_dtl   WHERE pet_id = ? AND deleted_at IS NULL
-                    UNION ALL
-                    SELECT '급여',          fed_at                   FROM feeding_dtl  WHERE pet_id = ? AND deleted_at IS NULL
-                    UNION ALL
-                    SELECT '청소',          cleaned_at               FROM cleaning_dtl WHERE pet_id = ? AND deleted_at IS NULL
-                    UNION ALL
-                    SELECT '메모',          logged_at                FROM memo_dtl     WHERE pet_id = ? AND deleted_at IS NULL
-                ) x ORDER BY logged_at DESC LIMIT 1
-                """;
-        List<LastRecord> rows = jdbc.query(sql,
-                (rs, i) -> new LastRecord(rs.getString("label"), rs.getTimestamp("logged_at").toInstant()),
-                petId, petId, petId, petId);
-        return rows.isEmpty() ? null : rows.get(0);
     }
 
     private String resolvePhotoUrl(PetMst pet) {

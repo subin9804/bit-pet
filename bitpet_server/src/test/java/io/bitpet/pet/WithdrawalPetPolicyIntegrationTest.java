@@ -129,7 +129,7 @@ class WithdrawalPetPolicyIntegrationTest extends IntegrationTestBase {
     void 닉네임_비공개면_비공개로_치환되고_userId를_내리지_않는다() {
         Long owner   = signup();
         Long breeder = signup();
-        authService.updateMe(owner, new UpdateMeRequest(null, null, null, false));
+        authService.updateMe(owner, new UpdateMeRequest(null, null, null, false, null));
 
         Long father = createPet(owner, "아빠", PetGender.MALE);
         Long child  = createPet(breeder, "남의새끼", PetGender.UNKNOWN);

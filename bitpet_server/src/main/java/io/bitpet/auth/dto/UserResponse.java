@@ -40,6 +40,8 @@ public record UserResponse(
          * 앱은 false 면 커뮤니티 탭을 안내 화면으로 바꾼다. 실제 차단은 서버가 매 요청 판정한다.
          */
         boolean communityAllowed,
+        /** 자기소개 (V6). 없으면 null */
+        String bio,
         Instant createdAt
 ) {
     public static UserResponse from(UserMst user) {
@@ -63,6 +65,7 @@ public record UserResponse(
                 roles.stream().map(Enum::name).toList(),
                 user.isChild(),
                 user.isCommunityAllowed(),
+                user.getBio(),
                 user.getCreatedAt()
         );
     }
