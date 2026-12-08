@@ -34,8 +34,8 @@ import java.util.Optional;
  * <p><b>모양은 앱 이름표 화면(NfcPetProfileView)을 따른다</b> — 색 값은 앱 토큰에서 옮겨 왔다.
  * 배경은 <b>한 가지 색</b>(캔버스)이다 (2026-12-07 — 위쪽 연민트 밴드를 걷었다).
  *
- * <p><b>설치 유도는 아주 약하게.</b> 이 페이지의 주인공은 개체다. 설치 링크는 맨 아래 작은
- * 한 줄로만 둔다 — 광고처럼 보이는 순간 이름표의 신뢰가 깎인다.
+ * <p><b>설치 유도는 가볍게.</b> 이 페이지의 주인공은 개체다. 맨 아래 흰 카드 한 장(스토어 버튼)만 둔다
+ * — 진한 면으로 광고처럼 보이는 순간 이름표의 신뢰가 깎인다.
  */
 @Tag(name = "Deep Link")
 @RestController
@@ -57,20 +57,19 @@ public class TagLandingController {
             pet = Optional.empty();
         }
 
-        String code = escape(tagCd);
+        // 태그 코드는 화면에 찍지 않는다 (2026-12-08 사용자 요청) — 보는 사람에게 쓸모가 없다
         return ResponseEntity.ok(pet
-                .map(p -> petPage(p, "이름표", code))
+                .map(p -> petPage(p, "이름표"))
                 .orElseGet(() -> emptyPage(
                         "이름표",
                         "연결되지 않은 이름표",
-                        "아직 개체와 연결되지 않은 태그예요.<br>앱에서 스캔하면 개체를 연결할 수 있어요.",
-                        code)));
+                        "아직 개체와 연결되지 않은 태그예요.<br>앱에서 스캔하면 개체를 연결할 수 있어요.")));
     }
 
     /** 존재하지 않는 태그 코드 — 위조 차단. 404 지만 빈 화면 대신 안내를 보여준다. */
     @GetMapping(value = "/t", produces = HTML)
     public ResponseEntity<String> landingWithoutCode() {
-        return notFound(emptyPage("이름표", "유효하지 않은 이름표", "태그 코드가 확인되지 않아요.", ""));
+        return notFound(emptyPage("이름표", "유효하지 않은 이름표", "태그 코드가 확인되지 않아요."));
     }
 
     @Operation(summary = "공개 개체 웹 페이지 (부모·사육자 프로필에서 이동)")
@@ -82,9 +81,9 @@ public class TagLandingController {
         } catch (Exception e) {
             pet = Optional.empty();
         }
-        return pet.map(p -> ResponseEntity.ok(petPage(p, "개체", "")))
+        return pet.map(p -> ResponseEntity.ok(petPage(p, "개체")))
                 .orElseGet(() -> notFound(emptyPage("개체",
-                        "볼 수 없는 개체", "비공개로 바뀌었거나 없는 개체예요.", "")));
+                        "볼 수 없는 개체", "비공개로 바뀌었거나 없는 개체예요.")));
     }
 
     @Operation(summary = "사육자 웹 프로필 (공개 개체 목록)")
@@ -98,7 +97,7 @@ public class TagLandingController {
         }
         return profile.map(p -> ResponseEntity.ok(profilePage(p)))
                 .orElseGet(() -> notFound(emptyPage("사육자",
-                        "볼 수 없는 프로필", "공개하지 않았거나 없는 프로필이에요.", "")));
+                        "볼 수 없는 프로필", "공개하지 않았거나 없는 프로필이에요.")));
     }
 
     private static ResponseEntity<String> notFound(String html) {
@@ -111,7 +110,7 @@ public class TagLandingController {
     // HTML — 개체
     // -------------------------------------------------------------------------
 
-    private String petPage(TagLandingPet pet, String barTitle, String tagCd) {
+    private String petPage(TagLandingPet pet, String barTitle) {
         String name = escape(pet.name());
 
         StringBuilder chips = new StringBuilder();
@@ -185,7 +184,6 @@ public class TagLandingController {
                     %s
                     %s
                     <p class="note">사육 기록은 사육자만 볼 수 있어요.</p>
-                    %s
                   </main>
                 """.formatted(
                 topBar(barTitle),
@@ -197,8 +195,7 @@ public class TagLandingController {
                 "<div class=\"parents\">" + parents + "</div>",
                 gallery.length() > 0
                         ? "<p class=\"section\">갤러리</p><div class=\"gallery\">" + gallery + "</div>"
-                        : "",
-                tagCd.isEmpty() ? "" : "<p class=\"code\">" + tagCd + "</p>");
+                        : "");
 
         return page(name, body, "테일로그로 기록되는 개체예요");
     }
@@ -336,7 +333,7 @@ public class TagLandingController {
         return day.format(java.time.format.DateTimeFormatter.ofPattern("yyyy.MM.dd"));
     }
 
-    private String emptyPage(String barTitle, String headline, String subline, String tagCd) {
+    private String emptyPage(String barTitle, String headline, String subline) {
         String body = """
                   %s
                   <main>
@@ -345,10 +342,8 @@ public class TagLandingController {
                       <h1>%s</h1>
                       <p class="species">%s</p>
                     </div>
-                    %s
                   </main>
-                """.formatted(topBar(barTitle), headline, subline,
-                tagCd.isEmpty() ? "" : "<p class=\"code\">" + tagCd + "</p>");
+                """.formatted(topBar(barTitle), headline, subline);
         return page(headline, body, "테일로그");
     }
 
@@ -457,9 +452,9 @@ public class TagLandingController {
                     .who b { font-size:15px; }
                     .who i { margin:2px 0 0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
                     .section { margin:24px 4px 8px; font-size:12px; font-weight:700; color:var(--ink3); }
-                    .gallery { display:grid; grid-template-columns:repeat(3,1fr); gap:4px;
-                               border-radius:16px; overflow:hidden; }
-                    .shot { aspect-ratio:1; background:#fff; display:block; }
+                    /* 사진마다 둥글린다 (2026-12-08) — 격자 상자만 둥글리면 사진이 1~2장일 때 왼쪽 모서리만 둥글었다 */
+                    .gallery { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; }
+                    .shot { aspect-ratio:1; background:#fff; display:block; border-radius:12px; overflow:hidden; }
                     .shot img { width:100%%; height:100%%; object-fit:cover; display:block; }
                     .bio { padding:16px; font-size:15px; line-height:1.6; white-space:pre-wrap; word-break:break-word; }
                     .pets { display:grid; grid-template-columns:repeat(2,1fr); gap:12px; }
@@ -480,23 +475,23 @@ public class TagLandingController {
                     .card.empty .avatar { margin:0 auto 16px; background:var(--brand50); }
                     .card.empty h1 { justify-content:center; font-size:20px; font-weight:700; }
                     .note { margin:20px 4px 0; font-size:13px; color:var(--ink3); }
-                    .code { margin:24px 0 0; text-align:center; font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
-                            font-size:11px; font-weight:700; letter-spacing:.14em; color:#B6C4BC; }
-                    /* 설치 유도 — 브랜드 면 한 장 (2026-12-08 사용자 요청: 앱 보기 한 줄은 눈에 안 띈다) */
+                    /* 설치 유도 — 연한 브랜드색 반투명 버블 + 흰 스토어 버튼 (2026-12-08 사용자 요청).
+                       진녹색 면은 너무 진해 비호감, 흰 카드는 다른 카드와 똑같아 묻혔다 — 그 사이.
+                       ⛔ 진한 브랜드 면으로 되돌리지 말 것 */
                     .cta { width:min(480px,100%%); margin:28px auto 0; padding:0 24px; }
-                    .cta-box { background:var(--brand700); color:#fff; border-radius:20px; padding:20px; }
+                    .cta-box { background:rgba(11,122,75,.07); border:1px solid rgba(11,122,75,.12); border-radius:22px; padding:18px; }
                     .cta-head { display:flex; align-items:center; gap:12px; }
-                    .cta-head img { width:44px; height:44px; border-radius:12px; background:#fff; flex:none; }
-                    .cta-head b { display:block; font-size:17px; font-weight:800; letter-spacing:-.3px; }
-                    .cta-head p { margin:3px 0 0; font-size:13px; line-height:1.45; color:#CDEFDD; word-break:keep-all; }
-                    .stores { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:16px; }
-                    .store { display:flex; align-items:center; justify-content:center; gap:8px; height:48px;
-                             border-radius:12px; background:#fff; color:var(--ink); font-size:14px; font-weight:700; }
-                    .store svg { width:18px; height:18px; flex:none; }
+                    .cta-head img { width:40px; height:40px; border-radius:10px; flex:none; }
+                    .cta-head b { display:block; font-size:15px; font-weight:700; letter-spacing:-.2px; }
+                    .cta-head p { margin:2px 0 0; font-size:13px; line-height:1.45; color:var(--ink2); word-break:keep-all; }
+                    .stores { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-top:14px; }
+                    .store { display:flex; align-items:center; justify-content:center; gap:8px; height:44px;
+                             border-radius:14px; background:rgba(255,255,255,.85); color:var(--brand700); font-size:14px; font-weight:700; }
+                    .store svg { width:16px; height:16px; flex:none; }
                     .store > span { display:flex; flex-direction:column; line-height:1.15; }
-                    .store em { font-style:normal; font-size:10px; font-weight:600; color:var(--ink3); }
-                    .store.soon { background:rgba(255,255,255,.14); color:#fff; }
-                    .store.soon em { color:#CDEFDD; word-break:keep-all; }
+                    .store em { font-style:normal; font-size:10px; font-weight:600; color:var(--brand700); opacity:.7; }
+                    .store.soon { cursor:default; }
+                    .store.soon em { word-break:keep-all; }
                     a.store:active { opacity:.85; }
                     footer { padding:16px 24px 32px; font-size:12px; color:var(--ink3); text-align:center; }
                   </style>
