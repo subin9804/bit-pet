@@ -7,6 +7,8 @@
 
     <!-- FCM: Android 13+ 알림 권한 -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
+    <!-- 루틴 알람(벨소리·진동)을 잠금화면 위 알람 화면으로 띄운다 (2026-12-08). Android 14+ 는 사용자가 켜야 한다 -->
+    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT"/>
 
     <!-- 앱 내 스캔 시트(core/nfc/NfcReader)가 리더 모드로 태그를 직접 읽는다.
          딥링크만 받을 때는 필요 없던 권한이다. -->

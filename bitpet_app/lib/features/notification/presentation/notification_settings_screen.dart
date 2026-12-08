@@ -2,8 +2,10 @@ import 'dart:io' show Platform;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../../core/push/alarm_window.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
@@ -27,17 +29,53 @@ class NotificationSettingsScreen extends ConsumerStatefulWidget {
 }
 
 class _NotificationSettingsScreenState
-    extends ConsumerState<NotificationSettingsScreen> {
+    extends ConsumerState<NotificationSettingsScreen> with WidgetsBindingObserver {
   /// OS 알림 권한. null 이면 아직 확인 전.
   ///
   /// 이걸 보여주지 않으면 앱 안에서 토글을 다 켜놓고도 알림이 안 와서
   /// 앱이 고장난 줄 알게 된다. 실제 원인은 OS 권한인데 앱 화면에는 단서가 없다.
   bool? _osAllowed;
 
+  /// 잠금화면 위 알람 화면(전체 화면 알림)을 띄울 수 있는가. Android 14+ 에서만 false 가 될 수 있다
+  bool _fullScreenOk = true;
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _checkOsPermission();
+    _checkFullScreen();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// 휴대폰 설정에서 켜고 돌아왔을 때 안내를 바로 걷는다
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _checkOsPermission();
+      _checkFullScreen();
+    }
+  }
+
+  Future<void> _checkFullScreen() async {
+    final ok = await AlarmWindow.canUseFullScreen();
+    if (mounted && ok != _fullScreenOk) setState(() => _fullScreenOk = ok);
+  }
+
+  /// 시스템의 '전체 화면 알림' 설정 화면을 연다 (플러그인이 Android 14+ 에서만 연다)
+  Future<void> _requestFullScreen() async {
+    try {
+      await FlutterLocalNotificationsPlugin()
+          .resolvePlatformSpecificImplementation<
+              AndroidFlutterLocalNotificationsPlugin>()
+          ?.requestFullScreenIntentPermission();
+    } catch (_) {}
+    await _checkFullScreen();
   }
 
   Future<void> _checkOsPermission() async {
@@ -121,6 +159,11 @@ class _NotificationSettingsScreenState
                   value: pref.routineAlertMode,
                   onChanged: (m) => _toggle(() => notifier.setRoutineAlertMode(m)),
                 ),
+              if (pref.routine &&
+                  Platform.isAndroid &&
+                  pref.routineAlertMode != RoutineAlertMode.silent &&
+                  !_fullScreenOk)
+                _FullScreenHint(onTap: _requestFullScreen),
             ]),
 
             const MenuGroupTitle('커뮤니티'),
@@ -178,8 +221,8 @@ class _AlertModeRow extends StatelessWidget {
   const _AlertModeRow({required this.value, required this.onChanged});
 
   static String _caption(RoutineAlertMode m) => switch (m) {
-        RoutineAlertMode.sound => '알림을 끌 때까지 알람 소리가 울려요. 무음 모드에서도 들려요',
-        RoutineAlertMode.vibrate => '알림을 끌 때까지 진동이 울려요',
+        RoutineAlertMode.sound => '끌 때까지 알람 소리가 울리고, 잠금화면에 알람 화면이 떠요. 무음 모드에서도 들려요',
+        RoutineAlertMode.vibrate => '끌 때까지 진동이 울리고, 잠금화면에 알람 화면이 떠요',
         RoutineAlertMode.silent => '소리·진동 없이 화면에만 떠요',
       };
 
@@ -218,6 +261,47 @@ class _AlertModeRow extends StatelessWidget {
               ),
             ),
           ],
+        ),
+      );
+}
+
+/// Android 14+ 에서 '전체 화면 알림'이 꺼져 있으면 잠금화면에 알람 화면이 안 뜬다 —
+/// 알림은 오지만 상단 배너로만 보인다. 켜는 곳이 깊이 숨어 있어 여기서 바로 보낸다
+class _FullScreenHint extends StatelessWidget {
+  final VoidCallback onTap;
+  const _FullScreenHint({required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.lg + 36, 0, AppSpacing.lg, AppSpacing.lg),
+        child: Material(
+          color: AppColors.warning.withValues(alpha: 0.12),
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(12),
+            child: Padding(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text('잠금화면에 알람 화면이 안 떠요',
+                            style: AppTextStyles.bodyBold.copyWith(fontSize: 14)),
+                        const SizedBox(height: 2),
+                        Text("눌러서 '전체 화면 알림'을 허용해 주세요",
+                            style: AppTextStyles.caption),
+                      ],
+                    ),
+                  ),
+                  const Icon(Icons.chevron_right, size: 20, color: AppColors.ink3),
+                ],
+              ),
+            ),
+          ),
         ),
       );
 }

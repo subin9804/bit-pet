@@ -32,6 +32,10 @@ final _localNotifications = FlutterLocalNotificationsPlugin();
 
 const _kActionAlertSettings = 'routine_alert_settings';
 
+/// 알림의 '끄기' 버튼 — 앱을 열지 않고 알림만 지운다(지우면 반복 울림도 멈춘다).
+/// 지우는 건 플러그인의 ActionBroadcastReceiver 가 한다 (cancelNotification 기본 true)
+const _kActionDismiss = 'routine_alert_dismiss';
+
 /// Notification.FLAG_INSISTENT — 사용자가 알림을 누르거나 밀거나 알림창을 열 때까지 소리·진동 반복
 const _kFlagInsistent = 4;
 
@@ -94,10 +98,9 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
     _ => _routineSilentChannel,
   };
   final ringing = mode == 'SOUND' || mode == 'VIBRATE';
-  final id = int.tryParse('${data['notificationId']}') ?? m.hashCode;
 
   await plugin.show(
-    id: id & 0x7fffffff,
+    id: _routineAlertId(data) ?? (m.hashCode & 0x7fffffff),
     title: data['title'],
     body: data['body'],
     notificationDetails: NotificationDetails(
@@ -114,8 +117,13 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
         audioAttributesUsage: ch.audioAttributesUsage,
         category: ringing ? AndroidNotificationCategory.alarm : AndroidNotificationCategory.reminder,
         additionalFlags: ringing ? Int32List.fromList([_kFlagInsistent]) : null,
-        // 울림 방식을 마이페이지에서 바꿀 수 있다는 걸 알림에서 바로 알려준다
+        // 울리는 방식이면 잠금화면 위로 알람 화면(RoutineAlarmScreen)을 바로 띄운다 (2026-12-08).
+        // 폰을 쓰는 중이면 OS 가 화면 대신 상단 배너로 보여준다.
+        // Android 14+ 는 사용자가 '전체 화면 알림'을 허용해야 한다 → 알림 설정 화면에서 안내
+        fullScreenIntent: ringing,
+        // 어디를 눌러야 꺼지는지 모르겠다는 제보 (2026-12-08) — '끄기'를 맨 앞에 둔다
         actions: const [
+          AndroidNotificationAction(_kActionDismiss, '끄기'),
           AndroidNotificationAction(_kActionAlertSettings, '울림 방식 바꾸기',
               showsUserInterface: true),
         ],
@@ -124,6 +132,27 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
     payload: jsonEncode(data),
   );
 }
+
+int? _routineAlertId(Map<String, dynamic> data) {
+  final id = int.tryParse('${data['notificationId']}');
+  return id == null ? null : id & 0x7fffffff;
+}
+
+/// 루틴 알림을 지운다 — 반복 울림(FLAG_INSISTENT)도 같이 멈춘다. 알람 화면이 닫힐 때 부른다
+Future<void> cancelRoutineAlert(Map<String, dynamic> data) async {
+  final id = _routineAlertId(data);
+  if (id == null) return;
+  try {
+    await _localNotifications.cancel(id: id);
+  } catch (e) {
+    debugPrint('[FCM] 루틴 알림 지우기 실패: $e');
+  }
+}
+
+/// 앱을 열지 않는 알림 버튼('끄기')이 눌렸을 때. 알림을 지우는 건 플러그인이 이미 했다 —
+/// 이 콜백이 등록돼 있어야 플러그인이 백그라운드 엔진을 헛되이 띄우다 경고를 남기지 않는다
+@pragma('vm:entry-point')
+void routineAlertBackgroundResponse(NotificationResponse response) {}
 
 /// 앱이 종료/백그라운드 상태일 때 도착한 메시지 핸들러.
 /// 별도 isolate 에서 실행되므로 Firebase 를 다시 초기화해야 한다.
@@ -137,6 +166,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
     await plugin.initialize(
       settings: const InitializationSettings(
           android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      onDidReceiveBackgroundNotificationResponse: routineAlertBackgroundResponse,
     );
     await _createChannels(plugin);
     await _showRoutineAlert(plugin, message);
@@ -287,24 +317,52 @@ class PushService {
     await _localNotifications.initialize(
       settings: const InitializationSettings(android: androidInit, iOS: iosInit),
       onDidReceiveNotificationResponse: _onLocalResponse,
+      onDidReceiveBackgroundNotificationResponse: routineAlertBackgroundResponse,
     );
     await _createChannels(_localNotifications);
   }
 
   /// 우리가 그린 알림을 눌렀을 때. '울림 방식 바꾸기' 버튼이면 알림 설정으로 간다.
+  /// 루틴 알림 본문(또는 잠금화면 전체화면 알림)이면 알람 화면을 연다.
   void _onLocalResponse(NotificationResponse response) {
+    if (response.actionId == _kActionDismiss) return;
     if (response.actionId == _kActionAlertSettings) {
       _openOver(_ref.read(routerProvider), '/my/notifications', base: '/my');
       return;
     }
     final payload = response.payload;
     if (payload == null) return;
-    _routeToTarget(Map<String, dynamic>.from(jsonDecode(payload) as Map));
+    final data = Map<String, dynamic>.from(jsonDecode(payload) as Map);
+    if (data['type'] == 'ROUTINE_ALARM' && data['alertMode'] != null) {
+      _openAlarm(data, overHome: true);
+      return;
+    }
+    _routeToTarget(data);
+  }
+
+  /// 알람 화면을 연다. 이미 떠 있으면 새 알람으로 갈아 끼운다(두 겹으로 쌓지 않는다).
+  /// [overHome] — 알림을 눌러 들어온 경우. 홈 위에 올려 닫으면 홈으로 돌아가게 한다
+  void _openAlarm(Map<String, dynamic> data, {required bool overHome}) {
+    final router = _ref.read(routerProvider);
+    final here = router.routerDelegate.currentConfiguration.uri.path;
+    if (here == '/routine-alarm') {
+      router.pushReplacement('/routine-alarm', extra: data);
+    } else if (overHome) {
+      router.go('/home');
+      router.push('/routine-alarm', extra: data);
+    } else {
+      router.push('/routine-alarm', extra: data);
+    }
   }
 
   Future<void> _showForegroundNotification(RemoteMessage message) async {
     if (_isDrawnRoutineAlert(message)) {
       await _showRoutineAlert(_localNotifications, message);
+      // 앱을 보고 있을 때는 OS 가 전체화면을 띄우지 않는다 — 울리는 방식이면 직접 연다
+      final mode = message.data['alertMode'];
+      if (mode == 'SOUND' || mode == 'VIBRATE') {
+        _openAlarm(Map<String, dynamic>.from(message.data), overHome: false);
+      }
       return;
     }
     final notification = message.notification;

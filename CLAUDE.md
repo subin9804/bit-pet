@@ -702,6 +702,13 @@ private Map<String, Object> extraData;
   - 포그라운드 알림은 OS가 안 띄우므로 `flutter_local_notifications`로 직접 표시
   - 🚨 **MainActivity 에 `FLUTTER_NOTIFICATION_CLICK` intent-filter 필수** (2026-11-13). 서버가 notification 페이로드에 `click_action` 을 실어 보내서,
     받는 액티비티가 없으면 **알림을 눌러도 앱이 열리지 않는다**
+  - **루틴 알람 화면** (2026-12-08, Android): 알림만으로는 어디를 눌러야 꺼지는지 모르겠다는 제보로 추가.
+    - 알림 버튼: **끄기**(앱 안 열고 지움 → 반복 울림도 멈춤) · 울림 방식 바꾸기. 본문을 누르면 `/routine-alarm`(`RoutineAlarmScreen`)
+    - 벨소리·진동 방식은 `fullScreenIntent` 로 **잠금화면 위에 알람 화면**이 뜬다(폰 사용 중이면 OS 가 상단 배너로만). 앱을 보고 있을 때 오면 앱이 직접 화면을 연다
+    - 화면 버튼: 완료하러 가기(잠금 해제 요청 → 홈 + `PerPetConfirmSheet`) · 미루기 · 끄기. **화면이 어떤 식으로든 닫히면 알림을 지워 울림을 멈춘다**
+    - 잠금화면 위 표시(showWhenLocked)는 `MainActivity` 가 **알람 인텐트로 열렸을 때만** 켜고, 화면이 닫히면 `tailog/alarm` 채널 `release` 로 끈다. ⛔ 매니페스트에 상시로 넣지 말 것 — 잠긴 폰에서 앱이 통째로 보인다
+    - Android 14+ 는 `USE_FULL_SCREEN_INTENT` 를 사용자가 켜야 한다 → 알림 설정에 '잠금화면에 알람 화면이 안 떠요' 안내(눌러서 시스템 설정). ⚠️ Play 는 알람·통화 앱이 아니면 이 권한을 기본 허용하지 않는다 — 콘솔 권한 신고서에서 사유를 적어야 할 수 있다
+    - **iOS 는 이 방식이 불가능하다** — 서드파티 앱은 잠금화면 전체화면을 띄울 수 없다. iOS 푸시 구현 때 Time Sensitive 알림 + 알림 탭 시 같은 알람 화면으로 간다
 - **iOS 미구현**: Apple 개발자 계정 + APNs 인증 키 + `GoogleService-Info.plist` 필요. 현재 iOS는 `firebase_options.dart`에서 `UnsupportedError` → main에서 catch되어 푸시 없이 실행
 
 ### NFC 태그 이름표 (v2)
