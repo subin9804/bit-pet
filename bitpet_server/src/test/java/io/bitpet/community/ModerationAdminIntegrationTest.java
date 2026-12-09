@@ -128,6 +128,9 @@ class ModerationAdminIntegrationTest extends IntegrationTestBase {
                 new ReportHandleRequest(ReportStatus.RESOLVED, ReportAction.BLIND, null, null)).targetBlinded()).isTrue();
         assertThat(reportService.unblind(reportId).targetBlinded()).isFalse();
         assertThat(postService.getPost(signup(false), postId).blinded()).isFalse();
+        // 해제한 뒤에도 다시 가릴 수 있다
+        assertThat(reportService.reblind(admin, reportId).targetBlinded()).isTrue();
+        assertThat(postService.getPost(signup(false), postId).blinded()).isTrue();
     }
 
     @Test

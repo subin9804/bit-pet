@@ -146,6 +146,21 @@ public class ReportService {
         return toResponse(report);
     }
 
+    /**
+     * 다시 가리기 — 가림 해제를 되돌리거나, '위반 아님'으로 넘긴 뒤 마음이 바뀐 경우 (2026-12-09).
+     * 처리 상태·조치 기록은 unblind 와 마찬가지로 건드리지 않는다. 대기 중인 신고는 '처리'로 한다.
+     */
+    @Transactional
+    public ReportResponse reblind(Long adminUserId, Long reportId) {
+        PostReportDtl report = reportRepository.findById(reportId)
+                .orElseThrow(() -> new BusinessException(ErrorCode.REPORT_NOT_FOUND));
+        if (report.getStatus() == ReportStatus.PENDING) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "대기 중인 신고는 '처리'에서 가려 주세요.");
+        }
+        blindTarget(report, adminUserId);
+        return toResponse(report);
+    }
+
     private void blindTarget(PostReportDtl report, Long adminUserId) {
         setTargetBlinded(report, true, adminUserId);
     }

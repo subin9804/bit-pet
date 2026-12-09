@@ -74,4 +74,13 @@ public class ReportAdminController {
         adminGuard.assertAnyRole(principal.userId(), AdminRole.SUPER_ADMIN, AdminRole.MODERATOR);
         return ApiResponse.ok(reportService.unblind(reportId));
     }
+
+    @Operation(summary = "다시 가리기", description = "처리된 신고의 글·댓글을 다시 가린다 (가림 해제 되돌리기 등). 신고 처리 이력은 그대로")
+    @PostMapping("/{reportId}/reblind")
+    public ApiResponse<ReportResponse> reblind(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable Long reportId) {
+        adminGuard.assertAnyRole(principal.userId(), AdminRole.SUPER_ADMIN, AdminRole.MODERATOR);
+        return ApiResponse.ok(reportService.reblind(principal.userId(), reportId));
+    }
 }
