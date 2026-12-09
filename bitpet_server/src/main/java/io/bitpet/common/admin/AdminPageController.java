@@ -19,7 +19,7 @@ public class AdminPageController {
         return "forward:/admin/index.html";
     }
 
-    @GetMapping("/admin/{page:banners|reports|inquiries|push}")
+    @GetMapping("/admin/{page:banners|reports|inquiries|users|push}")
     public String page(@PathVariable String page) {
         return "forward:/admin/" + page + ".html";
     }

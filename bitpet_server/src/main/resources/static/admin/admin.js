@@ -15,6 +15,7 @@
     ['banners', '배너'],
     ['reports', '신고·정지'],
     ['inquiries', '문의함'],
+    ['users', '회원'],
     ['push', '전체 푸시'],
   ];
   let token = null;

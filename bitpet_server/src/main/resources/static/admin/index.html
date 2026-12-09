@@ -54,6 +54,11 @@
         <p>앱 '개발자에게 문의하기'로 들어온 오류 제보·제안을 읽어요.</p>
         <div class="stat" id="stInquiries"></div>
       </a>
+      <a class="tile" href="/admin/users">
+        <h3>회원 <span class="go">›</span></h3>
+        <p>가입한 회원과 개체·글·댓글 수, 신고당한 횟수, 자녀 계정을 봐요. 이메일은 가려서 보여요.</p>
+        <div class="stat" id="stUsers"></div>
+      </a>
       <a class="tile" href="/admin/banners">
         <h3>홈 배너 <span class="go">›</span></h3>
         <p>앱 홈 화면 배너를 등록·수정해요. 스토어 심사 없이 바로 바뀌어요.</p>
@@ -77,11 +82,13 @@
 
   async function load() {
     // 신고 목록은 운영자도 볼 수 있다 — 여기서 403 이면 관리자가 아니다 (admin.js 가 로그인 화면으로)
-    const [pending, suspensions, inquiries] = await Promise.all([
+    const [pending, suspensions, inquiries, users] = await Promise.all([
       api('/api/v1/admin/reports?status=PENDING&page=0&size=1'),
       api('/api/v1/admin/suspensions'),
       api('/api/v1/admin/inquiries?page=0&size=1'),
+      api('/api/v1/admin/users?page=0&size=1'),
     ]);
+    $('stUsers').innerHTML = `가입 <b>${n(users.totalElements)}</b>명`;
     $('stReports').innerHTML = `처리 대기 <b class="${pending.totalElements ? 'hot' : ''}">${n(pending.totalElements)}</b>건 · 정지 중 ${n(suspensions.length)}명`;
     $('stInquiries').innerHTML = `전체 <b>${n(inquiries.totalElements)}</b>건`;
     // 푸시는 최고 관리자만 — 운영자면 403 이 오므로 admin.js 를 거치지 않고 직접 확인한다

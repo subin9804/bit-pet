@@ -1,0 +1,140 @@
+<!doctype html>
+<!--
+  회원 관리 (읽기 전용, 2026-12-09) — https://tailog.me/admin/users
+  🔒 이메일은 서버가 가려서 보낸다(ma***@gmail.com). 이 페이지에 원문이 올 일은 없다 — 되돌리지 말 것.
+  검색: #번호 · 이메일 전체(완전 일치) · 닉네임 일부. API: GET /api/v1/admin/users
+-->
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<title>회원 · tailog</title>
+<link rel="icon" href="/favicon.ico">
+<link rel="stylesheet" href="/admin/admin.css">
+<style>
+  .search { display:flex; gap:8px; flex:1; min-width:260px; max-width:420px; }
+  .search input { flex:1; }
+  .chk { display:flex; align-items:center; gap:6px; margin:0; font-size:13px; font-weight:500; color:var(--ink2); cursor:pointer; }
+  .chk input { width:auto; margin:0; }
+  .wrap { background:var(--bg); border-radius:var(--r-lg); box-shadow:var(--shadow1); overflow-x:auto; }
+  table { width:100%; border-collapse:collapse; min-width:760px; }
+  th, td { padding:12px 14px; text-align:left; border-bottom:1px solid var(--line); vertical-align:top; }
+  tr:last-child td { border-bottom:0; }
+  th { font-size:12px; font-weight:600; color:var(--ink3); white-space:nowrap; background:var(--bgAlt); }
+  th.n, td.n { text-align:right; white-space:nowrap; font-variant-numeric:tabular-nums; }
+  td.n.zero { color:var(--ink3); }
+  td.n.hot { color:var(--danger); font-weight:700; }
+  .nick { font-weight:700; }
+  .uid { color:var(--ink3); font-size:12px; margin-left:4px; }
+  .meta { font-size:12px; color:var(--ink3); margin-top:3px; line-height:1.6; }
+  .fam a { color:var(--brand700); text-decoration:none; font-weight:600; }
+  .fam a:hover { text-decoration:underline; }
+  .fam .k { color:var(--ink3); font-size:12px; margin-right:4px; }
+  tr.gone td { color:var(--ink3); }
+  .date { white-space:nowrap; font-size:13px; color:var(--ink2); }
+</style>
+</head>
+<body>
+
+<section id="login" class="card hidden">
+  <h2>회원</h2>
+  <p>tailog 관리자 계정으로 로그인하세요.</p>
+  <form id="loginForm">
+    <div class="field"><label for="email">이메일</label><input id="email" type="email" autocomplete="username" required></div>
+    <div class="field"><label for="pw">비밀번호</label><input id="pw" type="password" autocomplete="current-password" required></div>
+    <button class="primary" type="submit">로그인</button>
+    <div class="err" id="loginErr"></div>
+  </form>
+</section>
+
+<div id="app" class="hidden">
+  <header data-page="users"></header>
+  <main>
+    <div class="toolbar">
+      <h2>회원 <span id="count" style="color:var(--ink3);font-weight:500"></span></h2>
+      <form class="search" id="searchForm">
+        <input id="q" type="search" placeholder="닉네임, #번호, 이메일 전체" autocomplete="off">
+        <button type="submit" class="small">검색</button>
+      </form>
+      <label class="chk"><input type="checkbox" id="withdrawn"> 탈퇴 회원 포함</label>
+    </div>
+    <p class="hint" style="margin:0 0 14px">이메일은 가려서 보여요. 찾을 때는 이메일 전체를 정확히 넣어야 나와요.</p>
+    <div class="wrap">
+      <table>
+        <thead><tr>
+          <th>회원</th><th>가입 · 최근 접속</th>
+          <th class="n">개체</th><th class="n">글</th><th class="n">댓글</th><th class="n">신고당함</th>
+          <th>가족 계정</th>
+        </tr></thead>
+        <tbody id="rows"></tbody>
+      </table>
+    </div>
+    <div class="pager" id="pager"></div>
+  </main>
+</div>
+
+<script src="/admin/admin.js"></script>
+<script>
+(() => {
+  const { api, report, esc, fmt, pager } = Admin;
+  const $ = (id) => document.getElementById(id);
+  const LOGIN = { GOOGLE: '구글', APPLE: '애플', KAKAO: '카카오', NAVER: '네이버' };
+  let page = 0;
+
+  const num = (v, hot) => `<td class="n ${v ? (hot ? 'hot' : '') : 'zero'}">${Number(v).toLocaleString('ko-KR')}</td>`;
+  const link = (u) => `<a href="#" data-id="${u.id}">${esc(u.nickname)}</a> <span class="uid">#${u.id}</span>`;
+
+  function row(u) {
+    if (u.deletedAt) {
+      return `<tr class="gone"><td><span class="pill gray">탈퇴</span> <span class="uid">#${u.id}</span>
+          <div class="meta">${fmt(u.deletedAt)} 탈퇴</div></td>
+        <td class="date">${fmt(u.createdAt)}</td>
+        ${num(u.petCount)}${num(u.postCount)}${num(u.commentCount)}${num(u.reportedCount)}<td></td></tr>`;
+    }
+    const pills = [
+      u.userType === 'BREEDER' && '<span class="pill green">브리더</span>',
+      u.guardian && '<span class="pill amber">자녀</span>',
+      u.suspended && '<span class="pill red">정지 중</span>',
+    ].filter(Boolean).join(' ');
+    const via = u.loginProviders.length ? u.loginProviders.map((p) => LOGIN[p] || p).join('·') + ' 로그인' : '이메일 가입';
+    const fam = [
+      u.guardian && `<div><span class="k">보호자</span>${link(u.guardian)}</div>`,
+      u.children.length && `<div><span class="k">자녀</span>${u.children.map(link).join(', ')}</div>`,
+    ].filter(Boolean).join('');
+    return `<tr>
+      <td><span class="nick">${esc(u.nickname)}</span><span class="uid">#${u.id}</span> ${pills}
+        <div class="meta">${esc(u.maskedEmail)} · ${via}</div></td>
+      <td class="date">${fmt(u.createdAt)}<div class="meta">${u.lastLoginAt ? fmt(u.lastLoginAt) : '-'}</div></td>
+      ${num(u.petCount)}${num(u.postCount)}${num(u.commentCount)}${num(u.reportedCount, true)}
+      <td class="fam">${fam || '<span style="color:var(--ink3)">-</span>'}</td>
+    </tr>`;
+  }
+
+  async function load() {
+    const q = $('q').value.trim();
+    const params = new URLSearchParams({ page, size: 20, withdrawn: $('withdrawn').checked });
+    if (q) params.set('q', q);
+    const p = await api('/api/v1/admin/users?' + params);
+    $('count').textContent = p.totalElements ? `${p.totalElements.toLocaleString('ko-KR')}명` : '';
+    $('rows').innerHTML = p.content.length ? p.content.map(row).join('')
+      : `<tr><td colspan="7" class="empty">${q ? '찾는 회원이 없어요.' : '회원이 없어요.'}</td></tr>`;
+    pager($('pager'), p, (n) => { page = n; load().catch((e) => report(e)); window.scrollTo(0, 0); });
+  }
+
+  const reload = () => { page = 0; load().catch((e) => report(e)); };
+  $('searchForm').addEventListener('submit', (e) => { e.preventDefault(); reload(); });
+  $('withdrawn').addEventListener('change', reload);
+  // 보호자·자녀 이름을 누르면 그 회원만 찾아 보여준다
+  $('rows').addEventListener('click', (e) => {
+    const a = e.target.closest('a[data-id]');
+    if (!a) return;
+    e.preventDefault();
+    $('q').value = '#' + a.dataset.id;
+    reload();
+  });
+  Admin.boot(load);
+})();
+</script>
+</body>
+</html>
