@@ -5,6 +5,7 @@ import '../../../core/api/api_response.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/upload/image_crop_screen.dart';
 import '../../../core/upload/image_source_sheet.dart';
 import '../../../core/widgets/app_memo_field.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -337,8 +338,11 @@ class _ProfileAvatarState extends ConsumerState<_ProfileAvatar> {
   Future<void> _pickAndUpload() async {
     if (_uploading) return;
     try {
-      final picked = await pickImageWithSource(context, ref);
-      if (picked == null) return;
+      final raw = await pickImageWithSource(context, ref);
+      if (raw == null || !mounted) return;
+      // 개체 프로필과 같은 정사각형 자르기. 자르기에서 취소하면 바꾸지 않는다
+      final picked = await cropProfileImage(context, raw);
+      if (picked == null || !mounted) return;
       setState(() => _uploading = true);
       await ref.read(authStateProvider.notifier).uploadProfileImage(picked);
       if (mounted)
