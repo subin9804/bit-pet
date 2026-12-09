@@ -130,8 +130,19 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
         ],
       ),
     ),
-    payload: jsonEncode(data),
+    // 그린 시각을 실어 둔다 — 한참 지난 알림을 누르면 알람 화면 대신 바로 홈으로 (_isStaleAlarm)
+    payload: jsonEncode({...data, 'shownAt': DateTime.now().millisecondsSinceEpoch}),
   );
+}
+
+/// 알람 화면은 막 울린 알림에만 띄운다 (2026-12-09 사용자 요청 — "이미 지난 건데 화면이 뜬다").
+/// 이보다 오래된 알림을 누르면 그냥 앱(홈)으로 들어간다. 시각이 없는 건 이 변경 전에 그린 알림이라 지난 것으로 본다
+const _kAlarmFreshFor = Duration(minutes: 10);
+
+bool _isStaleAlarm(Map<String, dynamic> data) {
+  final shownAt = int.tryParse('${data['shownAt']}');
+  if (shownAt == null) return true;
+  return DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(shownAt)) > _kAlarmFreshFor;
 }
 
 int? _routineAlertId(Map<String, dynamic> data) {
@@ -334,7 +345,7 @@ class PushService {
     final payload = response.payload;
     if (payload == null) return;
     final data = Map<String, dynamic>.from(jsonDecode(payload) as Map);
-    if (data['type'] == 'ROUTINE_ALARM' && data['alertMode'] != null) {
+    if (data['type'] == 'ROUTINE_ALARM' && data['alertMode'] != null && !_isStaleAlarm(data)) {
       _openAlarm(data, overHome: true);
       return;
     }
