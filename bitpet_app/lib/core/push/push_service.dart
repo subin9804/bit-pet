@@ -1,6 +1,5 @@
 import 'dart:convert';
 import 'dart:io' show Platform;
-import 'dart:typed_data';
 
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -136,8 +135,9 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
 }
 
 /// 알람 화면은 막 울린 알림에만 띄운다 (2026-12-09 사용자 요청 — "이미 지난 건데 화면이 뜬다").
-/// 이보다 오래된 알림을 누르면 그냥 앱(홈)으로 들어간다. 시각이 없는 건 이 변경 전에 그린 알림이라 지난 것으로 본다
-const _kAlarmFreshFor = Duration(minutes: 10);
+/// 울리는 동안(배너를 바로 누르는 경우)만 알람 화면, 그 뒤 알림창에서 누르면 그냥 홈으로. 알림창을 내리면 반복음이 멈추므로
+/// 실제로는 울리는 중 배너를 누를 때만 이 안에 든다. 시각이 없는 건 이 변경 전에 그린 알림이라 지난 것으로 본다
+const _kAlarmFreshFor = Duration(minutes: 1);
 
 bool _isStaleAlarm(Map<String, dynamic> data) {
   final shownAt = int.tryParse('${data['shownAt']}');
