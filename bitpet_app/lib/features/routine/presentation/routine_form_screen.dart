@@ -1595,6 +1595,9 @@ class _TimeSpinnerState extends State<_TimeSpinner> {
                       if (v != null) widget.onSubmit(t);
                     },
                     onSubmitted: (_) => _commit(),
+                    // 다른 곳을 누르면 입력을 끝낸다 — 안 하면 포커스·키보드가 계속 남는다.
+                    // 포커스가 빠지면 위 리스너가 _commit 한다
+                    onTapOutside: (_) => _focus.unfocus(),
                   )
                 : Text(label, style: const TextStyle(
                     fontSize: 30, fontWeight: FontWeight.w700, color: AppColors.primary,
