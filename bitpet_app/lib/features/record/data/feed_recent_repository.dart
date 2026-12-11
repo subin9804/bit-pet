@@ -4,13 +4,14 @@
 // 모달을 열어 종류 → 사이즈 → 마릿수를 다시 고르게 하는 건 이미 아는 답을 다시
 // 묻는 것이다. 최근 조합을 칩으로 내주면 그 경로가 **한 번의 탭**으로 끝난다.
 //
-// ⛔ 서버에 묻지 않는다. 이건 기록이 아니라 단축키라서, 왕복이 필요한 순간
-// (시트가 열리는 바로 그 순간) 값이 늦게 오면 칩이 뒤늦게 튀어나와 레이아웃이
-// 흔들린다. 기기에만 두면 즉시 그릴 수 있고, 지워져도 잃는 게 없다.
+// 평소엔 서버에 묻지 않는다. 이건 기록이 아니라 단축키라서, 시트가 열리는 순간 값이 늦게 오면
+// 칩이 뒤늦게 튀어나와 레이아웃이 흔들린다. **기기가 비어 있을 때 한 번만** 서버 기록으로 채운다
+// (아래 recentFeedsProvider) — 그 뒤로는 다시 기기에서 바로 그린다.
 import 'package:drift/drift.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/db/app_database.dart';
+import '../providers/feed_provider.dart';
 import 'food_catalog.dart';
 
 /// 최근 칩에 몇 개를 보여줄지. 세 개는 한 줄에 들어가는 최대치이기도 하다 —
@@ -124,8 +125,53 @@ final feedRecentRepositoryProvider = Provider<FeedRecentRepository>(
   (ref) => FeedRecentRepository(ref.watch(dbProvider)),
 );
 
+/// 빠른 추가 칸에 띄울 것. [starter] 면 기록이 하나도 없는 개체라 흔한 먹이 **종류만** 내준다 —
+/// 누르면 바로 담지 않고 그 종류가 골라진 채로 입력 창을 연다(양을 모르니까).
+class RecentFeeds {
+  final List<FeedFormData> items;
+  final bool starter;
+  const RecentFeeds(this.items, {this.starter = false});
+}
+
+/// 기록이 아예 없을 때 띄우는 흔한 먹이 — 충식(귀뚜라미)·슈퍼푸드·뱀(마우스)을 하나씩
+const _starterFoods = [FoodType.cricket, FoodType.superfood, FoodType.frozenMouse];
+
 /// 개체별 최근 조합. 담을 때마다 `ref.invalidate` 로 다시 읽는다.
+///
+/// 처음엔 기기에 담아 둔 조합만 봤다 — 그래서 **한 번 담아야** 칸이 생겼다 (2026-12-10 사용자 제보:
+/// "이미 입력한 담에 보이면 무슨 소용"). 이제 기기가 비어 있으면 서버의 급여 기록에서 최근 조합을
+/// 뽑아 채우고(일괄 완료·다른 기기로 남긴 기록도 여기서 잡힌다), 그것도 없으면 흔한 먹이를 띄운다.
 final recentFeedsProvider =
-    FutureProvider.family<List<FeedFormData>, int>((ref, petId) {
-  return ref.watch(feedRecentRepositoryProvider).recent(petId);
+    FutureProvider.family<RecentFeeds, int>((ref, petId) async {
+  final local = ref.watch(feedRecentRepositoryProvider);
+  final cached = await local.recent(petId);
+  if (cached.isNotEmpty) return RecentFeeds(cached);
+
+  try {
+    final sessions = await ref.read(feedRepositoryProvider).getSessions(petId);
+    sessions.sort((a, b) => '${b.date} ${b.time}'.compareTo('${a.date} ${a.time}'));
+    final picked = <String, FeedFormData>{};
+    for (final s in sessions) {
+      for (final item in s.items) {
+        final f = item.toForm();
+        if (f.isRefused || f.foodType == null || !f.isValid) continue;
+        picked.putIfAbsent(FeedRecentRepository.signatureOf(f), () => f);
+      }
+      if (picked.length >= kRecentFeedLimit) break;
+    }
+    if (picked.isNotEmpty) {
+      final list = picked.values.take(kRecentFeedLimit).toList();
+      // 기기에도 남겨 다음부턴 서버에 안 묻는다. 오래된 것부터 넣어야 최근 것이 위에 온다
+      for (final f in list.reversed) {
+        await local.remember(petId, f);
+      }
+      return RecentFeeds(list);
+    }
+  } catch (_) {
+    // 못 불러와도 단축키만 빠질 뿐이다 — 아래 흔한 먹이로 간다
+  }
+  return RecentFeeds(
+    [for (final t in _starterFoods) FeedFormData(foodType: t)],
+    starter: true,
+  );
 });

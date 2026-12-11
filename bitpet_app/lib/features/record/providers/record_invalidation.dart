@@ -12,29 +12,37 @@ import 'record_provider.dart';
 /// [keepFeedSessions] — 급여 상세 화면처럼 [feedSessionsProvider] 상태를 직접 갱신한
 /// 곳에서는 true. 다시 불러오면 목록이 잠깐 로딩 상태로 깜빡인다.
 void invalidatePetRecords(WidgetRef ref, int petId,
+    {bool keepFeedSessions = false}) =>
+    _invalidatePetRecords(ref.invalidate, petId, keepFeedSessions: keepFeedSessions);
+
+/// 화면이 이미 닫힌 뒤(백그라운드 저장이 끝난 시점)에 쓰는 판 — 위젯의 ref 대신 컨테이너로 비운다
+void invalidatePetRecordsIn(ProviderContainer container, int petId) =>
+    _invalidatePetRecords(container.invalidate, petId);
+
+void _invalidatePetRecords(void Function(ProviderOrFamily) invalidate, int petId,
     {bool keepFeedSessions = false}) {
   // 개체 상세 — 어느 달·어느 날짜에 기록됐는지 모르므로 family 전체를 비운다
-  ref.invalidate(petCalendarProvider);
-  ref.invalidate(petDayTimelineProvider);
-  ref.invalidate(petRecordSummaryProvider(petId));
-  ref.invalidate(petDetailProvider(petId));
+  invalidate(petCalendarProvider);
+  invalidate(petDayTimelineProvider);
+  invalidate(petRecordSummaryProvider(petId));
+  invalidate(petDetailProvider(petId));
 
   // 카테고리별 목록
-  ref.invalidate(weightListProvider(petId));
-  ref.invalidate(feedingListProvider(petId));
-  ref.invalidate(cleaningListProvider(petId));
-  ref.invalidate(memoListProvider(petId));
-  ref.invalidate(matingListProvider(petId));
-  ref.invalidate(layingListProvider(petId));
+  invalidate(weightListProvider(petId));
+  invalidate(feedingListProvider(petId));
+  invalidate(cleaningListProvider(petId));
+  invalidate(memoListProvider(petId));
+  invalidate(matingListProvider(petId));
+  invalidate(layingListProvider(petId));
   // '알' 탭·클러치 상세 — 어느 클러치가 바뀌었는지 모르므로 family 전체를 비운다
-  ref.invalidate(myLayingsProvider);
-  ref.invalidate(layingDetailProvider);
-  if (!keepFeedSessions) ref.invalidate(feedSessionsProvider(petId));
+  invalidate(myLayingsProvider);
+  invalidate(layingDetailProvider);
+  if (!keepFeedSessions) invalidate(feedSessionsProvider(petId));
 
   // 홈
-  ref.invalidate(homeCalendarProvider);
-  ref.invalidate(homeDayRecordsProvider);
-  ref.invalidate(recentRecordsProvider);
+  invalidate(homeCalendarProvider);
+  invalidate(homeDayRecordsProvider);
+  invalidate(recentRecordsProvider);
 }
 
 /// 메이팅은 한 건이 **암수 두 개체에 함께 걸린다** — 서버에 행이 하나뿐이고 양쪽 목록에서

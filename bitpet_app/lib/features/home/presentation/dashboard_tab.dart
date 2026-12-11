@@ -280,12 +280,22 @@ class _Header extends StatelessWidget {
 // | '모두 완료' 알약 | 연결된 개체 전원 완료 |
 // | **완료된 행 탭** | 같은 시트가 **적어둔 내용이 복원된 채** 열린다 = 수정 |
 // | 길게 누르기 | 미루기 |
-class _TodayHero extends StatelessWidget {
+class _TodayHero extends StatefulWidget {
   final AsyncValue<List<TodayRoutine>> todayAsync;
 
   const _TodayHero({required this.todayAsync});
 
-  /// 홈에 펼쳐 두는 행 수. 넘치는 만큼은 '더 보기'로 넘긴다.
+  @override
+  State<_TodayHero> createState() => _TodayHeroState();
+}
+
+class _TodayHeroState extends State<_TodayHero> {
+  /// '더 보기'로 펼쳤는가. 루틴 관리 화면으로 넘기지 않고 이 자리에서 늘린다 (2026-12-10 사용자 요청)
+  bool _expanded = false;
+
+  AsyncValue<List<TodayRoutine>> get todayAsync => widget.todayAsync;
+
+  /// 접혀 있을 때 보이는 행 수. 넘치면 '더 보기'로 이 자리에서 펼친다.
   static const _maxRows = 3;
 
   @override
@@ -316,8 +326,9 @@ class _TodayHero extends StatelessWidget {
 
         final done = routines.where((r) => r.isAllCompleted).length;
         final total = routines.length;
-        final shown = routines.take(_maxRows).toList();
-        final hidden = total - shown.length;
+        final overflow = total - _maxRows;
+        final shown = _expanded ? routines : routines.take(_maxRows).toList();
+
 
         return _HeroShell(
           child: Column(
@@ -349,23 +360,31 @@ class _TodayHero extends StatelessWidget {
               ),
               const SizedBox(height: AppSpacing.lg),
 
-              ...shown.map((r) => _RoutineRow(routine: r)),
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: shown.map((r) => _RoutineRow(routine: r)).toList(),
+                ),
+              ),
 
-              if (hidden > 0)
+              if (overflow > 0)
                 InkWell(
-                  onTap: () => context.go('/routines'),
+                  onTap: () => setState(() => _expanded = !_expanded),
                   borderRadius: AppRadius.brSm,
                   child: Padding(
                     padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),
                     child: Row(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Text('$hidden개 더 보기',
+                        Text(_expanded ? '접기' : '$overflow개 더 보기',
                             style: AppTextStyles.caption.copyWith(
                                 color: AppColors.brandAction,
                                 fontWeight: FontWeight.w600)),
                         const SizedBox(width: AppSpacing.xs),
-                        const Icon(Icons.keyboard_arrow_down,
+                        Icon(_expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                             size: AppIconSize.sm, color: AppColors.brandAction),
                       ],
                     ),

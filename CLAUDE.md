@@ -704,7 +704,7 @@ private Map<String, Object> extraData;
     받는 액티비티가 없으면 **알림을 눌러도 앱이 열리지 않는다**
   - **알림 방식 2개** (2026-12-08 사용자 요청 — '무음'이 헷갈리고, 폰이 무음이면 안 울려야 한다): **푸시 알림**(SILENT, 채널 `routine_alert_push`, 한 번 울림) · **알람**(SOUND, 채널 `routine_alert_alarm`, 끌 때까지 반복 + 알람 화면). 둘 다 **폰 소리 모드를 따른다** — 알람 채널도 usage=notification 이라 무음이면 화면만 켜진다. ⛔ usage=alarm 으로 되돌리지 말 것. 예전 VIBRATE 는 앱이 '알람'으로 읽는다(서버 값·enum 그대로). 옛 채널(silent·sound·vibrate)은 앱 시작 때 지운다
   - **루틴 알람 화면** (2026-12-08, Android): 알림만으로는 어디를 눌러야 꺼지는지 모르겠다는 제보로 추가.
-    - 알림 버튼: **끄기**(앱 안 열고 지움 → 반복 울림도 멈춤) · 울림 방식 바꾸기. 본문을 누르면 `/routine-alarm`(`RoutineAlarmScreen`)
+    - 알림 버튼: **끄기**(앱 안 열고 지움 → 반복 울림도 멈춤) 하나(2026-12-11 '울림 방식 바꾸기' 버튼은 사용자 요청으로 뺐다 — 방식은 마이페이지 > 알림 설정에서). 본문을 누르면 **방식과 상관없이 바로 홈** (2026-12-11 사용자 결정). 알람 화면(`/routine-alarm`, `RoutineAlarmScreen`)은 저절로 뜰 때만 — 잠금화면 전체화면, 앱 사용 중 울림. 탭과 전체화면은 같은 인텐트라 `MainActivity.markLaunch` 가 열리는 순간 잠금·화면꺼짐 여부로 가른다(`takeFullScreenLaunch`)
     - 벨소리·진동 방식은 `fullScreenIntent` 로 **잠금화면 위에 알람 화면**이 뜬다(폰 사용 중이면 OS 가 상단 배너로만). 앱을 보고 있을 때 오면 앱이 직접 화면을 연다
     - 화면 버튼: 완료하러 가기(잠금 해제 요청 → 홈 + `PerPetConfirmSheet`) · 미루기 · 끄기. **화면이 어떤 식으로든 닫히면 알림을 지워 울림을 멈춘다**
     - 잠금화면 위 표시(showWhenLocked)는 `MainActivity` 가 **알람 인텐트로 열렸을 때만** 켜고, 화면이 닫히면 `tailog/alarm` 채널 `release` 로 끈다. ⛔ 매니페스트에 상시로 넣지 말 것 — 잠긴 폰에서 앱이 통째로 보인다

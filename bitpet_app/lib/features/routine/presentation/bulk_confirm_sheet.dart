@@ -32,7 +32,6 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
   bool _petsOpen = false;
   bool _feedOpen = false;
   bool _memoOpen = false;
-  bool _saving = false;
 
   // 급여 '일괄 자동 입력' — 개체 구분 없이 이 루틴의 직전 급여. 없으면 버튼을 안 띄운다.
   List<FeedFormData>? _lastFeed;
@@ -74,7 +73,9 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
 
   @override
   void dispose() {
-    for (final c in _weightCtrls.values) c.dispose();
+    for (final c in _weightCtrls.values) {
+      c.dispose();
+    }
     super.dispose();
   }
 
@@ -98,34 +99,48 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
         return;
       }
     }
-    setState(() => _saving = true);
-    try {
-      final repo = ref.read(routineRepositoryProvider);
-      final memo = _memo.trim().isEmpty ? null : _memo.trim();
+    // 누르는 즉시 끝난 것으로 보여 주고 저장은 뒤에서 한다 (2026-12-10 사용자 요청 —
+    // 한 마리씩 저장되며 숫자가 줄어드는 걸 기다리기 싫다). 실패한 개체만 되돌리고 알린다.
+    // 시트는 바로 닫히므로 이 위젯의 ref 대신 컨테이너·메신저를 미리 잡아 둔다
+    final container = ProviderScope.containerOf(context, listen: false);
+    final messenger = ScaffoldMessenger.of(context);
+    final repo = container.read(routineRepositoryProvider);
+    final routines = container.read(todayRoutinesProvider.notifier);
+    final routineId = widget.routine.id;
+    final memo = _memo.trim().isEmpty ? null : _memo.trim();
+    final requests = {
+      for (final pet in pending)
+        pet: RoutineCompleteIndividualRequest(
+          petId:     pet.petId,
+          status:    RoutineLogStatus.COMPLETED,
+          feedItems: _isFeed ? _feedItems : const [],
+          weightG:   _isWeight ? _weightGFor(pet.petId) : null,
+          memo:      memo,
+        ),
+    };
 
-      for (final pet in pending) {
-        await repo.completeIndividual(
-          widget.routine.id,
-          RoutineCompleteIndividualRequest(
-            petId:     pet.petId,
-            status:    RoutineLogStatus.COMPLETED,
-            feedItems: _isFeed ? _feedItems : const [],
-            weightG:   _isWeight ? _weightGFor(pet.petId) : null,
-            memo:      memo,
-          ),
-        );
-        ref.read(todayRoutinesProvider.notifier).updatePetStatus(widget.routine.id, pet.petId, true);
-        invalidatePetRecords(ref, pet.petId);
+    routines.markAllCompleted(routineId);
+    Navigator.of(context).pop();
+    ToastMessage.showOn(messenger, '${pending.length}마리 완료 처리됐어요', type: ToastType.success);
+
+    // 한 마리씩 차례로 보낸다 — 같은 루틴에 동시에 쓰면 서버에서 서로 엉킬 수 있다. 화면은 이미 끝나 있어 기다릴 일이 없다
+    final failed = <TodayPetStatus>[];
+    for (final e in requests.entries) {
+      try {
+        await repo.completeIndividual(routineId, e.value);
+      } catch (_) {
+        failed.add(e.key);
+        routines.updatePetStatus(routineId, e.key.petId, false);
       }
-      ref.invalidate(routineTodayStatusProvider(widget.routine.id));
-      if (mounted) {
-        Navigator.of(context).pop();
-        showToast(context, '${pending.length}마리 완료 처리됐어요', type: ToastType.success);
-      }
-    } catch (e) {
-      if (mounted) showToast(context, '저장 실패: $e', type: ToastType.error);
-    } finally {
-      if (mounted) setState(() => _saving = false);
+      invalidatePetRecordsIn(container, e.key.petId);
+    }
+    container.invalidate(routineTodayStatusProvider(routineId));
+    if (failed.isNotEmpty) {
+      final who = failed.length == 1
+          ? failed.first.petName
+          : '${failed.first.petName} 외 ${failed.length - 1}마리';
+      ToastMessage.showOn(messenger, '$who 완료 저장에 실패했어요. 다시 시도해 주세요',
+          type: ToastType.error);
     }
   }
 
@@ -149,7 +164,6 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
           : routine.title,
       primaryLabel: pending > 0 ? '$pending마리 완료' : '이미 다 끝났어요',
       onPrimary: pending > 0 ? _confirm : null,
-      busy: _saving,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

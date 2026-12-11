@@ -25,6 +25,17 @@ class AlarmWindow {
     } catch (_) {}
   }
 
+  /// 방금 알림으로 열린 게 **전체화면 알림이 저절로 띄운 것**인가 (잠겨 있었거나 화면이 꺼져 있었다).
+  /// false 면 사용자가 알림을 누른 것이다. 한 번 읽으면 지워진다
+  static Future<bool> takeFullScreenLaunch() async {
+    if (!Platform.isAndroid) return false;
+    try {
+      return await _ch.invokeMethod<bool>('takeFullScreenLaunch') ?? false;
+    } catch (_) {
+      return false;
+    }
+  }
+
   /// 전체화면 알림을 쓸 수 있는가. Android 14+ 에서만 false 가 될 수 있다
   static Future<bool> canUseFullScreen() async {
     if (!Platform.isAndroid) return true;

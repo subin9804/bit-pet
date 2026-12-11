@@ -11,6 +11,7 @@ import 'package:go_router/go_router.dart';
 import '../../firebase_options.dart';
 import '../../features/notification/providers/notification_provider.dart';
 import '../router/app_router.dart';
+import 'alarm_window.dart';
 import 'device_token_repository.dart';
 
 /// AndroidManifest 의 default_notification_channel_id, 서버 FcmProperties.androidChannelId 와 동일해야 함
@@ -28,8 +29,6 @@ final _localNotifications = FlutterLocalNotificationsPlugin();
 //
 // 소리·진동은 Android 8+ 에서 **채널에 묶여** 알림마다 바꿀 수 없다 → 방식마다 채널 하나.
 // ⛔ 채널을 한 번 만들면 소리·진동 설정을 앱이 바꿀 수 없다(사용자 설정이 우선). 바꿔야 하면 새 id 로.
-
-const _kActionAlertSettings = 'routine_alert_settings';
 
 /// 알림의 '끄기' 버튼 — 앱을 열지 않고 알림만 지운다(지우면 반복 울림도 멈춘다).
 /// 지우는 건 플러그인의 ActionBroadcastReceiver 가 한다 (cancelNotification 기본 true)
@@ -121,29 +120,21 @@ Future<void> _showRoutineAlert(FlutterLocalNotificationsPlugin plugin, RemoteMes
         // 폰을 쓰는 중이면 OS 가 화면 대신 상단 배너로 보여준다.
         // Android 14+ 는 사용자가 '전체 화면 알림'을 허용해야 한다 → 알림 설정 화면에서 안내
         fullScreenIntent: ringing,
-        // 어디를 눌러야 꺼지는지 모르겠다는 제보 (2026-12-08) — '끄기'를 맨 앞에 둔다
+        // 버튼은 '끄기' 하나 (2026-12-11 '울림 방식 바꾸기' 버튼 제거 — 사용자: 이런 걸 어떤 앱에서 넣냐)
         actions: const [
           AndroidNotificationAction(_kActionDismiss, '끄기'),
-          AndroidNotificationAction(_kActionAlertSettings, '울림 방식 바꾸기',
-              showsUserInterface: true),
         ],
       ),
     ),
-    // 그린 시각을 실어 둔다 — 한참 지난 알림을 누르면 알람 화면 대신 바로 홈으로 (_isStaleAlarm)
-    payload: jsonEncode({...data, 'shownAt': DateTime.now().millisecondsSinceEpoch}),
+    payload: jsonEncode(data),
   );
 }
 
-/// 알람 화면은 막 울린 알림에만 띄운다 (2026-12-09 사용자 요청 — "이미 지난 건데 화면이 뜬다").
-/// 울리는 동안(배너를 바로 누르는 경우)만 알람 화면, 그 뒤 알림창에서 누르면 그냥 홈으로. 알림창을 내리면 반복음이 멈추므로
-/// 실제로는 울리는 중 배너를 누를 때만 이 안에 든다. 시각이 없는 건 이 변경 전에 그린 알림이라 지난 것으로 본다
-const _kAlarmFreshFor = Duration(minutes: 1);
-
-bool _isStaleAlarm(Map<String, dynamic> data) {
-  final shownAt = int.tryParse('${data['shownAt']}');
-  if (shownAt == null) return true;
-  return DateTime.now().difference(DateTime.fromMillisecondsSinceEpoch(shownAt)) > _kAlarmFreshFor;
-}
+/// '알람' 방식(끌 때까지 울림)인가. 알람 화면은 이 방식이 **저절로 뜰 때만** 쓴다 —
+/// 잠금화면 전체화면, 또는 앱을 보고 있을 때 울린 경우. 알림을 **누르면** 어느 방식이든 바로 앱(홈)이다
+/// (2026-12-11 사용자 결정 — "푸시도 오고 화면도 뜨는데 왜 눌렀을 때 또 화면이 뜨냐"). VIBRATE 는 예전 값
+bool _isRingingMode(Map<String, dynamic> data) =>
+    data['alertMode'] == 'SOUND' || data['alertMode'] == 'VIBRATE';
 
 int? _routineAlertId(Map<String, dynamic> data) {
   final id = int.tryParse('${data['notificationId']}');
@@ -334,26 +325,27 @@ class PushService {
     await _createChannels(_localNotifications);
   }
 
-  /// 우리가 그린 알림을 눌렀을 때. '울림 방식 바꾸기' 버튼이면 알림 설정으로 간다.
-  /// 루틴 알림 본문(또는 잠금화면 전체화면 알림)이면 알람 화면을 연다.
-  void _onLocalResponse(NotificationResponse response) {
+  /// 우리가 그린 알림을 눌렀을 때. '끄기' 버튼은 알림만 지운다.
+  /// 알림 본문을 누른 거면 바로 앱으로 간다. 잠금화면 전체화면 알림이 저절로 연 것만 알람 화면이다.
+  Future<void> _onLocalResponse(NotificationResponse response) async {
     if (response.actionId == _kActionDismiss) return;
-    if (response.actionId == _kActionAlertSettings) {
-      _openOver(_ref.read(routerProvider), '/my/notifications', base: '/my');
-      return;
-    }
     final payload = response.payload;
     if (payload == null) return;
     final data = Map<String, dynamic>.from(jsonDecode(payload) as Map);
-    if (data['type'] == 'ROUTINE_ALARM' && data['alertMode'] != null && !_isStaleAlarm(data)) {
-      _openAlarm(data, overHome: true);
-      return;
+    if (data['type'] == 'ROUTINE_ALARM' && _isRingingMode(data)) {
+      // 전체화면 알림과 알림 탭은 같은 신호로 온다 — 열릴 때 폰이 잠겨 있었는지로 가른다 (MainActivity)
+      if (await AlarmWindow.takeFullScreenLaunch()) {
+        _openAlarm(data, overHome: true);
+        return;
+      }
+      // 눌러서 들어왔다 = 확인했다. 혹시 남은 알림(반복 울림)도 지운다
+      await cancelRoutineAlert(data);
     }
     _routeToTarget(data);
   }
 
   /// 알람 화면을 연다. 이미 떠 있으면 새 알람으로 갈아 끼운다(두 겹으로 쌓지 않는다).
-  /// [overHome] — 알림을 눌러 들어온 경우. 홈 위에 올려 닫으면 홈으로 돌아가게 한다
+  /// [overHome] — 전체화면 알림으로 앱이 열린 경우. 홈 위에 올려 닫으면 홈으로 돌아가게 한다
   void _openAlarm(Map<String, dynamic> data, {required bool overHome}) {
     final router = _ref.read(routerProvider);
     final here = router.routerDelegate.currentConfiguration.uri.path;

@@ -126,7 +126,16 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
             _RecentChips(
               petId: widget.petId!,
               bandColor: widget.bandColor,
-              onPick: (f) {
+              onPick: (f, starter) async {
+                // 흔한 먹이(기록 없는 개체)는 양을 모르니 그 종류가 골라진 입력 창을 연다
+                if (starter) {
+                  final item = await showFeedItemModal(context,
+                      bandColor: widget.bandColor, initial: f);
+                  if (item == null) return;
+                  widget.onChanged([...widget.items, item]);
+                  _remember(item);
+                  return;
+                }
                 widget.onChanged([...widget.items, f]);
                 _remember(f);
               },
@@ -160,7 +169,7 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
 class _RecentChips extends ConsumerWidget {
   final int petId;
   final Color bandColor;
-  final ValueChanged<FeedFormData> onPick;
+  final void Function(FeedFormData form, bool starter) onPick;
 
   const _RecentChips({
     required this.petId,
@@ -174,7 +183,9 @@ class _RecentChips extends ConsumerWidget {
 
     // 로딩·에러도 빈 화면이다. 로컬 SQLite 한 방이라 로딩이 눈에 띌 일이 없고,
     // 실패해도 잃는 건 단축키뿐이라 `＋ 급여 추가` 로 다 할 수 있다.
-    final list = recent.valueOrNull ?? const <FeedFormData>[];
+    final data = recent.valueOrNull;
+    final list = data?.items ?? const <FeedFormData>[];
+    final starter = data?.starter ?? false;
     if (list.isEmpty) return const SizedBox.shrink();
 
     return Column(
@@ -195,7 +206,7 @@ class _RecentChips extends ConsumerWidget {
                     // ＋ 가 붙은 건 누르면 목록에 담기는 것, 안 붙은 건 이미 담긴 것.
                     label: '＋ ${f.summary}',
                     selected: false,
-                    onTap: () => onPick(f),
+                    onTap: () => onPick(f, starter),
                   ))
               .toList(),
         ),
