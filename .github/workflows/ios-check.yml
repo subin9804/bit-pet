@@ -1,0 +1,59 @@
+# iOS 컴파일 확인 — 서명 없이 빌드만 해 본다 (2026-12-16).
+#
+# 맥이 없고 Apple 개발자 계정도 아직이라, TestFlight 경로(`codemagic.yaml`)는 계정이 나와야 돈다.
+# 그 전에 iOS 쪽 컴파일 오류(Swift·CocoaPods·플러그인)를 미리 잡아 두려고 만든 것이다.
+# 레포가 public 이라 GitHub 맥 러너는 무료다.
+#
+# 수동 실행 + iOS 폴더를 건드렸을 때만. 앱 코드는 app-build.yml 이 안드로이드로 이미 검증한다.
+# 시크릿은 app-build.yml 과 같은 FIREBASE_OPTIONS_DART 하나.
+# GoogleService-Info.plist 는 없어도 된다 — main 이 Firebase 초기화 실패를 잡고 푸시 없이 뜬다.
+
+name: ios-check
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'bitpet_app/ios/**'
+      - 'bitpet_app/pubspec.yaml'
+      - '.github/workflows/ios-check.yml'
+
+concurrency:
+  group: ios-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Firebase 설정 복원
+        env:
+          FO: ${{ secrets.FIREBASE_OPTIONS_DART }}
+        run: |
+          if [ -z "$FO" ]; then echo "::error::시크릿 FIREBASE_OPTIONS_DART 가 없다"; exit 1; fi
+          dest=bitpet_app/lib/firebase_options.dart
+          if printf '%s' "$FO" | tr -d '[:space:]' | base64 --decode > /tmp/fo.tmp 2>/dev/null \
+             && grep -q DefaultFirebaseOptions /tmp/fo.tmp; then
+            mv /tmp/fo.tmp "$dest"
+          else
+            printf '%s' "$FO" > "$dest"
+          fi
+          grep -q DefaultFirebaseOptions "$dest" || { echo "::error::$dest 복원 실패"; exit 1; }
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.44.0'   # app-build.yml · codemagic.yaml 과 같은 버전
+          channel: stable
+          cache: true
+
+      - name: 의존성
+        working-directory: bitpet_app
+        run: flutter pub get
+
+      - name: iOS 빌드 (서명 없음)
+        working-directory: bitpet_app
+        run: |
+          flutter build ios --release --no-codesign \
+            --dart-define=API_BASE_URL=https://tailog.me/api/v1
