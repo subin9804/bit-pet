@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/api/api_response.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/confirm_modal.dart';
 import '../../../../core/widgets/toast_message.dart';
 import '../data/models/share_models.dart';
 import '../data/share_repository.dart';
@@ -12,30 +13,37 @@ import '../../../../core/theme/app_dimens.dart';
 /// 받은 공유·입분양 초대함.
 /// 여러 개체를 한 번에 받은 경우 배치 카드로 묶어 "○○님이 N마리 초대"로 표시,
 /// 한 번에 수락/거절한다.
+///
+/// [sent] 가 true 면 **보낸 초대함** (2026-12-16) — 같은 배치 카드에 받는 사람 이름과
+/// '초대 취소' 하나만 둔다. 개체 화면마다 들어가야 보이던 대기중 초대를 한곳에서 거둔다.
 class ShareInboxScreen extends ConsumerWidget {
-  const ShareInboxScreen({super.key});
+  final bool sent;
+  const ShareInboxScreen({super.key, this.sent = false});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final batchesAsync = ref.watch(receivedBatchesProvider);
+    final provider = sent ? sentBatchesProvider : receivedBatchesProvider;
+    final batchesAsync = ref.watch(provider);
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
-      appBar: AppBar(title: const Text('받은 공유 초대')),
+      appBar: AppBar(title: Text(sent ? '보낸 공유 초대' : '받은 공유 초대')),
       body: batchesAsync.when(
         loading: () => const Center(child: CircularProgressIndicator()),
         error: (_, __) => const Center(child: Text('초대를 불러올 수 없어요')),
         data: (list) {
           if (list.isEmpty) {
-            return const _EmptyInbox();
+            return _EmptyInbox(sent: sent);
           }
           return RefreshIndicator(
-            onRefresh: () async => ref.invalidate(receivedBatchesProvider),
+            onRefresh: () async => ref.invalidate(provider),
             child: ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: list.length,
               separatorBuilder: (_, __) => const SizedBox(height: 12),
-              itemBuilder: (_, i) => _BatchCard(batch: list[i]),
+              itemBuilder: (_, i) => sent
+                  ? _SentBatchCard(key: ValueKey(list[i].batchId), batch: list[i])
+                  : _BatchCard(batch: list[i]),
             ),
           );
         },
@@ -45,7 +53,8 @@ class ShareInboxScreen extends ConsumerWidget {
 }
 
 class _EmptyInbox extends StatelessWidget {
-  const _EmptyInbox();
+  final bool sent;
+  const _EmptyInbox({this.sent = false});
 
   @override
   Widget build(BuildContext context) {
@@ -56,7 +65,8 @@ class _EmptyInbox extends StatelessWidget {
           const Icon(Icons.mark_email_read_outlined,
               size: 48, color: AppColors.textDisabled),
           const SizedBox(height: 12),
-          Text('받은 초대가 없어요', style: AppTextStyles.body),
+          Text(sent ? '대기 중인 보낸 초대가 없어요' : '받은 초대가 없어요',
+              style: AppTextStyles.body),
         ],
       ),
     );
@@ -174,6 +184,107 @@ class _BatchCardState extends ConsumerState<_BatchCard> {
   }
 }
 
+/// 보낸 초대 배치 카드 — 받는 사람 · 개체 · 만료일 · '초대 취소'
+class _SentBatchCard extends ConsumerStatefulWidget {
+  final ShareInvitationBatch batch;
+  const _SentBatchCard({super.key, required this.batch});
+
+  @override
+  ConsumerState<_SentBatchCard> createState() => _SentBatchCardState();
+}
+
+class _SentBatchCardState extends ConsumerState<_SentBatchCard> {
+  bool _busy = false;
+  bool _expanded = false;
+
+  Future<void> _cancel() async {
+    final b = widget.batch;
+    final ok = await ConfirmModal.show(
+      context,
+      title: '초대를 취소할까요?',
+      message: '${b.inviteeName}님에게 보낸 ${b.petCount}마리 초대를 거둬요.\n상대의 받은 초대함에서도 사라져요.',
+      confirmLabel: '초대 취소',
+      cancelLabel: '닫기',
+      isDangerous: true,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    try {
+      await ref.read(shareRepositoryProvider).cancelBatch(widget.batch.batchId);
+      if (!mounted) return;
+      ToastMessage.show(context, '초대를 취소했어요');
+    } on ApiException catch (e) {
+      if (!mounted) return;
+      ToastMessage.show(context, e.message);
+    } finally {
+      // 이미 수락·만료된 경우에도 목록을 갱신한다. 개체 공유 화면의 대기 목록도 같이
+      ref.invalidate(sentBatchesProvider);
+      ref.invalidate(petSentInvitationsProvider);
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final b = widget.batch;
+    final isTransfer = b.inviteType == ShareInviteType.transfer;
+    final count = b.petCount;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        borderRadius: AppRadius.brLg,
+        color: AppColors.card,
+        border: Border.all(color: AppColors.paleLine),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              _TypeBadge(isTransfer: isTransfer, sent: true),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text('${b.inviteeName}님에게',
+                    style: AppTextStyles.h3, overflow: TextOverflow.ellipsis),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            isTransfer
+                ? '$count마리 분양 초대를 보냈어요. 상대가 수락하면 소유자가 바뀌어요.'
+                : '$count마리 함께 키우기 초대를 보냈어요. 상대의 수락을 기다리는 중이에요.',
+            style: AppTextStyles.caption,
+          ),
+          const SizedBox(height: 8),
+          _PetChips(
+            pets: b.pets,
+            expanded: _expanded || count <= 3,
+            onToggle: () => setState(() => _expanded = !_expanded),
+          ),
+          if (b.expiresAt != null) ...[
+            const SizedBox(height: 8),
+            Text('만료: ${_fmtDate(b.expiresAt!)}',
+                style: AppTextStyles.label
+                    .copyWith(color: AppColors.textDisabled)),
+          ],
+          const SizedBox(height: 16),
+          SizedBox(
+            width: double.infinity,
+            child: OutlinedButton(
+              onPressed: _busy ? null : _cancel,
+              child: Text(_busy
+                  ? '처리 중...'
+                  : (count > 1 ? '초대 전체 취소' : '초대 취소')),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 /// 배치에 포함된 개체 이름 칩 목록
 class _PetChips extends StatelessWidget {
   final List<BatchPetItem> pets;
@@ -226,7 +337,8 @@ class _PetChips extends StatelessWidget {
 
 class _TypeBadge extends StatelessWidget {
   final bool isTransfer;
-  const _TypeBadge({required this.isTransfer});
+  final bool sent;
+  const _TypeBadge({required this.isTransfer, this.sent = false});
 
   @override
   Widget build(BuildContext context) {
@@ -234,7 +346,7 @@ class _TypeBadge extends StatelessWidget {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       color: isTransfer ? AppColors.primary : AppColors.bg2,
       child: Text(
-        isTransfer ? '입분양' : '공유',
+        isTransfer ? (sent ? '분양' : '입분양') : '공유',
         style: AppTextStyles.label.copyWith(
           color: isTransfer ? Colors.white : AppColors.textSecondary,
           letterSpacing: 1.0,

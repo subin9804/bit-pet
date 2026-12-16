@@ -10,6 +10,7 @@ void main() {
     await shot(t, 'share_hub_partners', const ShareHubScreen(), pushed: true, overrides: [
       myShareCodeProvider.overrideWith((ref) async => 'K7M2QX'),
       receivedBatchesProvider.overrideWith((ref) async => const []),
+      sentBatchesProvider.overrideWith((ref) async => const []),
       sharePartnersProvider.overrideWith((ref) async => const [
             SharePartner(userId: 2, name: '남편', sharedPetCount: 12, autoShare: true),
             SharePartner(userId: 3, name: '레오파드키우는사람', sharedPetCount: 3, autoShare: false),

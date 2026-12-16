@@ -26,4 +26,12 @@ public interface PetShareInvitationRepository
     /** 배치 단위 조회 — 받은 사람이 배치 전체를 수락/거절할 때 */
     List<PetShareInvitation> findAllByBatchIdAndInviteeUserIdAndStatus(
             UUID batchId, Long inviteeUserId, ShareInviteStatus status);
+
+    /** 보낸 초대함 (상태별) — 마이페이지 '보낸 공유 초대' (2026-12-16) */
+    List<PetShareInvitation> findAllByInviterUserIdAndStatusOrderByCreatedAtDesc(
+            Long inviterUserId, ShareInviteStatus status);
+
+    /** 배치 단위 조회 — 보낸 사람이 배치 전체를 취소할 때 */
+    List<PetShareInvitation> findAllByBatchIdAndInviterUserIdAndStatus(
+            UUID batchId, Long inviterUserId, ShareInviteStatus status);
 }

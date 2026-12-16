@@ -113,6 +113,22 @@ public class PetShareController {
         return ApiResponse.ok();
     }
 
+    @Operation(summary = "보낸 초대함 — 내가 보낸 대기중 초대를 배치로 묶어 조회")
+    @GetMapping("/share/invitations/sent/batches")
+    public ApiResponse<List<ShareInvitationBatchResponse>> sentBatches(
+            @AuthenticationPrincipal AuthPrincipal principal) {
+        return ApiResponse.ok(sharingService.listSentBatches(principal.userId()));
+    }
+
+    @Operation(summary = "보낸 배치 전체 취소 (보낸 사람)")
+    @PostMapping("/share/batches/{batchId}/cancel")
+    public ApiResponse<Void> cancelBatch(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable UUID batchId) {
+        sharingService.cancelBatch(principal.userId(), batchId);
+        return ApiResponse.ok();
+    }
+
     // --- 개체별 공유 관리 (소유자) ---
 
     @Operation(summary = "개체 공유·입분양 초대 보내기 (소유자)")

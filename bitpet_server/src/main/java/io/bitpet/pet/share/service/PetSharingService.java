@@ -194,6 +194,37 @@ public class PetSharingService {
         return byBatch.values().stream().map(this::toBatchResponse).toList();
     }
 
+    /**
+     * 내가 보낸 대기중 초대 전체 — batch_id 로 묶어 반환 (2026-12-16 사용자 요청: 개체 화면마다
+     * 들어가야만 보이던 걸 마이페이지에서 한 번에 관리). 만료분은 EXPIRED 전환 후 제외
+     */
+    @Transactional
+    public List<ShareInvitationBatchResponse> listSentBatches(Long userId) {
+        List<PetShareInvitation> pending = invitationRepository
+                .findAllByInviterUserIdAndStatusOrderByCreatedAtDesc(userId, ShareInviteStatus.PENDING)
+                .stream()
+                .filter(this::keepIfNotExpired)
+                .toList();
+        Map<UUID, List<PetShareInvitation>> byBatch = new LinkedHashMap<>();
+        for (PetShareInvitation inv : pending) {
+            byBatch.computeIfAbsent(inv.getBatchId(), k -> new ArrayList<>()).add(inv);
+        }
+        return byBatch.values().stream().map(this::toBatchResponse).toList();
+    }
+
+    /** 보낸 배치의 대기중 초대를 전부 취소 (보낸 사람) */
+    @Transactional
+    public void cancelBatch(Long userId, UUID batchId) {
+        List<PetShareInvitation> items = invitationRepository
+                .findAllByBatchIdAndInviterUserIdAndStatus(batchId, userId, ShareInviteStatus.PENDING);
+        if (items.isEmpty()) {
+            throw new BusinessException(ErrorCode.SHARE_INVITATION_NOT_FOUND);
+        }
+        for (PetShareInvitation inv : items) {
+            inv.cancel();
+        }
+    }
+
     /** 특정 개체에 대해 내가 보낸 대기중 초대 (소유자 전용, 만료분은 EXPIRED 전환 후 제외) */
     @Transactional
     public List<ShareInvitationResponse> listSent(Long ownerUserId, Long petId) {

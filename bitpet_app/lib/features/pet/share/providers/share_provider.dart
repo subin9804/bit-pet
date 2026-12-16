@@ -35,3 +35,9 @@ final petSentInvitationsProvider =
 final sharePartnersProvider = FutureProvider<List<SharePartner>>((ref) async {
   return ref.watch(shareRepositoryProvider).partners();
 });
+
+/// 내가 보낸 대기중 초대 (배치 묶음) — 마이페이지 > 공유 관리 > 보낸 공유 초대
+final sentBatchesProvider =
+    FutureProvider<List<ShareInvitationBatch>>((ref) async {
+  return ref.watch(shareRepositoryProvider).sentBatches();
+});

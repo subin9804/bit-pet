@@ -23,6 +23,10 @@ class ShareHubScreen extends ConsumerWidget {
           data: (list) => list.length,
           orElse: () => 0,
         );
+    final sentCount = ref.watch(sentBatchesProvider).maybeWhen(
+          data: (list) => list.length,
+          orElse: () => 0,
+        );
 
     return Scaffold(
       backgroundColor: AppColors.canvas,
@@ -30,6 +34,7 @@ class ShareHubScreen extends ConsumerWidget {
       body: RefreshIndicator(
         onRefresh: () async {
           ref.invalidate(receivedBatchesProvider);
+          ref.invalidate(sentBatchesProvider);
           ref.invalidate(myShareCodeProvider);
           ref.invalidate(sharePartnersProvider);
         },
@@ -51,6 +56,9 @@ class ShareHubScreen extends ConsumerWidget {
 
             // 받은 초대
             _InboxRow(count: receivedCount),
+            const SizedBox(height: 8),
+            // 보낸 초대 — 대기 중인 초대를 한곳에서 취소 (2026-12-16)
+            _InboxRow(count: sentCount, sent: true),
 
             // 함께 키우는 사람 — 내 개체를 공유받은 사람이 있을 때만
             const _PartnersSection(),
@@ -106,12 +114,13 @@ class _StartCard extends StatelessWidget {
 /// 받은 초대 요약 행 → 초대함으로 이동
 class _InboxRow extends StatelessWidget {
   final int count;
-  const _InboxRow({required this.count});
+  final bool sent;
+  const _InboxRow({required this.count, this.sent = false});
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: () => context.push('/share/inbox'),
+      onTap: () => context.push(sent ? '/share/sent' : '/share/inbox'),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
         decoration: BoxDecoration(
@@ -121,21 +130,24 @@ class _InboxRow extends StatelessWidget {
         ),
         child: Row(
           children: [
-            const Icon(Icons.mail_outline,
+            Icon(sent ? Icons.outbox_outlined : Icons.mail_outline,
                 size: 20, color: AppColors.textSecondary),
             const SizedBox(width: 16),
-            Expanded(child: Text('받은 공유 초대', style: AppTextStyles.body)),
+            Expanded(
+                child: Text(sent ? '보낸 공유 초대' : '받은 공유 초대',
+                    style: AppTextStyles.body)),
             if (count > 0)
               Container(
                 margin: const EdgeInsets.only(right: 8),
                 padding:
                     const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                 decoration: BoxDecoration(
-                  color: AppColors.error,
+                  color: sent ? AppColors.bg2 : AppColors.error,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text('$count',
-                    style: AppTextStyles.label.copyWith(color: Colors.white)),
+                    style: AppTextStyles.label.copyWith(
+                        color: sent ? AppColors.textSecondary : Colors.white)),
               ),
             const AppIcon(AppIcons.chevronRight,
                 size: 20, color: AppColors.textDisabled),

@@ -105,6 +105,32 @@ class ShareRepository {
     }
   }
 
+
+  // ── 보낸 초대함 (2026-12-16) ─────────────────────────────────
+
+  /// 내가 보낸 대기중 초대 — 배치로 묶어 조회
+  Future<List<ShareInvitationBatch>> sentBatches() async {
+    try {
+      final res = await _dio.get('/pets/share/invitations/sent/batches');
+      final apiRes = ApiResponse.fromJson(
+        res.data as Map<String, dynamic>,
+        (d) => (d as List)
+            .map((e) => ShareInvitationBatch.fromJson(e as Map<String, dynamic>))
+            .toList(),
+      );
+      return apiRes.data ?? [];
+    } on DioException catch (e) {
+      _mapDioError(e, '보낸 초대 조회 실패');
+    }
+  }
+
+  Future<void> cancelBatch(String batchId) async {
+    try {
+      await _dio.post('/pets/share/batches/$batchId/cancel');
+    } on DioException catch (e) {
+      _mapDioError(e, '초대 취소 실패');
+    }
+  }
   /// 내가 받은 대기중 초대 목록 (단건 flat — 하위 호환)
   Future<List<ShareInvitation>> received() async {
     try {
