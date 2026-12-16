@@ -26,7 +26,6 @@ import '../../features/community/presentation/blocked_users_screen.dart';
 import '../../features/guardian/presentation/children_screen.dart';
 import '../../features/routine/presentation/routines_page.dart';
 import '../../features/routine/presentation/routine_form_screen.dart';
-import '../../features/routine/presentation/routine_alarm_screen.dart';
 import '../../features/pet/share/presentation/pet_share_screen.dart';
 import '../../features/pet/share/presentation/share_inbox_screen.dart';
 import '../../features/pet/share/presentation/share_hub_screen.dart';
@@ -108,13 +107,6 @@ final routerProvider = Provider<GoRouter>((ref) {
             TagResolverScreen(tagCd: state.pathParameters['tagCd']!),
       ),
       GoRoute(path: '/', builder: (_, __) => const SplashScreen()),
-      // 루틴 알람 화면 (2026-12-08) — 탭바 없이 화면 전체. extra = 푸시 data
-      GoRoute(
-        path: '/routine-alarm',
-        builder: (_, state) => RoutineAlarmScreen(
-          data: (state.extra as Map?)?.cast<String, dynamic>() ?? const {},
-        ),
-      ),
       GoRoute(path: '/intro', builder: (_, __) => const IntroScreen()),
       GoRoute(path: '/login', builder: (_, __) => const LoginScreen()),
       GoRoute(path: '/signup', builder: (_, __) => const SignupScreen()),
@@ -268,6 +260,7 @@ final routerProvider = Provider<GoRouter>((ref) {
           GoRoute(path: '/share', builder: (_, __) => const ShareHubScreen()),
           // 받은 공유·입분양 초대함
           GoRoute(path: '/share/inbox', builder: (_, __) => const ShareInboxScreen()),
+          GoRoute(path: '/share/sent', builder: (_, __) => const ShareInboxScreen(sent: true)),
           // 개체별 공유 관리 (소유자)
           GoRoute(
             path: '/pets/:id/share',

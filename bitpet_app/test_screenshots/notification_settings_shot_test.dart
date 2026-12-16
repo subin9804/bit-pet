@@ -4,7 +4,7 @@ import 'package:bitpet_app/features/notification/data/notification_repository.da
 import 'package:bitpet_app/features/notification/presentation/notification_settings_screen.dart';
 import 'harness.dart';
 
-/// 알림 설정 — 루틴 알림 아래 울림 방식(벨소리·진동·무음). 기본 무음.
+/// 알림 설정 — 종류별 수신 토글 (2026-12-17 루틴 울림 방식 칸 제거).
 class _FakeRepo implements NotificationRepository {
   @override
   Future<NotificationPref> getPref() async => const NotificationPref(
@@ -15,7 +15,7 @@ class _FakeRepo implements NotificationRepository {
 }
 
 void main() {
-  testWidgets('알림 설정 울림 방식', (t) async {
+  testWidgets('알림 설정', (t) async {
     await shot(t, 'notification_settings', const NotificationSettingsScreen(), pushed: true,
         overrides: [notificationRepositoryProvider.overrideWithValue(_FakeRepo())]);
   });
