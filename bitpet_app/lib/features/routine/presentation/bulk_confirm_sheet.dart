@@ -33,8 +33,14 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
   bool _feedOpen = false;
   bool _memoOpen = false;
 
-  // 급여 '일괄 자동 입력' — 개체 구분 없이 이 루틴의 직전 급여. 없으면 버튼을 안 띄운다.
-  List<FeedFormData>? _lastFeed;
+  // 급여 '일괄 자동 입력' — **개체마다 자기 직전 급여**로 채운다 (2026-12-16 사용자 지적:
+  // 루틴 전체의 마지막 한 건이 모든 개체에 똑같이 들어갔다). 직전 급여가 있는 개체가
+  // 하나도 없으면 버튼을 안 띄운다.
+  Map<int, List<FeedFormData>> _lastFeedByPet = const {};
+
+  // 자동 입력을 누른 뒤의 개체별 급여. null 이면 아래 편집기의 공통 항목을 모두에게 넣는다.
+  // 편집기에서 직접 고치면 공통 모드로 돌아간다.
+  Map<int, List<FeedFormData>>? _perPetFeed;
 
   // WEIGHT 루틴 — 개체별 체중 입력 (petId → controller)
   final Map<int, TextEditingController> _weightCtrls = {};
@@ -58,14 +64,19 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
     try {
       final logs =
           await ref.read(routineRepositoryProvider).getLogs(widget.routine.id);
-      final items = lastFeedItems(logs);
-      if (mounted && items != null) setState(() => _lastFeed = items);
+      final byPet = <int, List<FeedFormData>>{};
+      for (final s in widget.routine.petStatuses) {
+        final items = lastFeedItems(logs, petId: s.petId);
+        if (items != null) byPet[s.petId] = items;
+      }
+      if (mounted && byPet.isNotEmpty) setState(() => _lastFeedByPet = byPet);
     } catch (_) {} // 못 불러오면 버튼만 안 뜬다 — 완료 자체는 막지 않는다
   }
 
   void _autoFill() {
     setState(() {
-      _feedItems = _lastFeed!;
+      _perPetFeed = _lastFeedByPet;
+      _feedItems = const [];
       _feedOpen = true;
     });
     showToast(context, '직전 기록으로 자동입력 되었습니다', type: ToastType.success);
@@ -113,7 +124,11 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
         pet: RoutineCompleteIndividualRequest(
           petId:     pet.petId,
           status:    RoutineLogStatus.COMPLETED,
-          feedItems: _isFeed ? _feedItems : const [],
+          feedItems: !_isFeed
+              ? const []
+              : _perPetFeed != null
+                  ? (_perPetFeed![pet.petId] ?? const [])
+                  : _feedItems,
           weightG:   _isWeight ? _weightGFor(pet.petId) : null,
           memo:      memo,
         ),
@@ -253,13 +268,29 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
               summaryActive: false,
               open: _feedOpen,
               onToggle: () => setState(() => _feedOpen = !_feedOpen),
-              trailing: _lastFeed == null
+              trailing: _lastFeedByPet.isEmpty
                   ? null
                   : AccordionActionChip(label: '일괄 자동 입력', onTap: _autoFill),
-              child: FeedItemsEditor(
-                items: _feedItems,
-                bandColor: _accent,
-                onChanged: (items) => setState(() => _feedItems = items),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (_perPetFeed != null) ...[
+                    _PerPetFeedList(
+                      pets: pets.where((s) => !s.isCompleted).toList(),
+                      feeds: _perPetFeed!,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                  ],
+                  FeedItemsEditor(
+                    items: _feedItems,
+                    bandColor: _accent,
+                    // 직접 고치면 개체별 자동 입력을 버리고 모두에게 같은 내용을 넣는다
+                    onChanged: (items) => setState(() {
+                      _feedItems = items;
+                      if (items.isNotEmpty) _perPetFeed = null;
+                    }),
+                  ),
+                ],
               ),
             ),
 
@@ -279,6 +310,53 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 자동 입력 후 개체마다 무엇이 들어갈지 — 이름 · 직전 급여 한 줄씩.
+class _PerPetFeedList extends StatelessWidget {
+  final List<TodayPetStatus> pets;
+  final Map<int, List<FeedFormData>> feeds;
+  const _PerPetFeedList({required this.pets, required this.feeds});
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text('개체마다 직전 급여로 채웠어요', style: AppTextStyles.caption),
+        const SizedBox(height: AppSpacing.sm),
+        for (final pet in pets)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(
+                  width: 88,
+                  child: Text(pet.petName,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppTextStyles.sub
+                          .copyWith(fontWeight: FontWeight.w700)),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Text(
+                    feeds[pet.petId]?.map((f) => f.summary).join(', ') ??
+                        '직전 급여 없음',
+                    style: feeds[pet.petId] == null
+                        ? AppTextStyles.sub.copyWith(color: AppColors.ink3)
+                        : AppTextStyles.sub,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        const SizedBox(height: 2),
+        Text('모두 같은 내용으로 넣으려면 아래에서 직접 입력하세요',
+            style: AppTextStyles.caption.copyWith(color: AppColors.ink3)),
+      ],
     );
   }
 }
