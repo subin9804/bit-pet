@@ -58,5 +58,6 @@ extension on PetCard {
         speciesName: speciesName, speciesCategory: speciesCategory,
         speciesSubcategory: speciesSubcategory, morphs: morphs,
         privateYn: privateYn, hatchingDate: DateTime(2025, 6, 14),
+        description: '밥 잘 먹는 순둥이예요.\n핸들링 가능, 저녁에 활발해요.',
       );
 }

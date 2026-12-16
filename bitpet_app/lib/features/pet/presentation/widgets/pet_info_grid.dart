@@ -6,6 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../data/models/pet_models.dart';
 import '../../providers/pet_provider.dart';
 import 'pedigree_parent_card.dart';
+import 'pet_memo_block.dart';
 import '../../../../core/theme/app_dimens.dart';
 
 class PetInfoGrid extends ConsumerStatefulWidget {
@@ -141,6 +142,9 @@ class _PetInfoGridState extends ConsumerState<PetInfoGrid> {
               ],
             ),
           ],
+
+          // 개체 메모 — 부모 밑, 카드 맨 아래 (2026-12-16). 비었으면 안 그린다
+          PetMemoBlock(memo: pet.description),
 
           // 야생생물법 신고 — **지금은 화면에서 가려 둔다**
           // (`kShowLegalReportFields`). 앱이 신고를 거들 수 있는 게 없어서

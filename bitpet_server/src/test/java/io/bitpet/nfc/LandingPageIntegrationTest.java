@@ -88,6 +88,51 @@ class LandingPageIntegrationTest extends IntegrationTestBase {
         page("/u/not-a-number", 404);
     }
 
+    @Test
+    void 개체_메모는_공개_개체만_실리고_HTML은_이스케이프된다() throws Exception {
+        Long owner = signup();
+        Long pub   = createPet(owner, "메모공개", PetGender.MALE);
+        Long priv  = createPet(owner, "메모비공개", PetGender.FEMALE);
+        jdbc.update("UPDATE pet_mst SET description = ? WHERE id IN (?, ?)",
+                "순둥이 <b>핸들링</b> 가능", pub, priv);
+        makePublic(pub);
+        String pubTag = issueTag();
+        String privTag = issueTag();
+        nfcTagService.bind(owner, pubTag, pub, false);
+        nfcTagService.bind(owner, privTag, priv, false);
+
+        String pubHtml = page("/t/" + pubTag, 200);
+        assertThat(pubHtml).contains("메모").contains("순둥이 &lt;b&gt;핸들링&lt;/b&gt; 가능")
+                .doesNotContain("<b>핸들링");
+        assertThat(page("/p/" + serialOf(pub), 200)).contains("순둥이");
+        // 비공개 개체는 태그로 열려도 메모가 없다
+        assertThat(page("/t/" + privTag, 200)).contains("메모비공개").doesNotContain("순둥이");
+    }
+
+    @Test
+    void 가계도_공개_프로필은_공개_개체만_열리고_비공개_부모는_일련번호가_없다() {
+        Long owner  = signup();
+        Long viewer = signup();
+        Long father = createPet(owner, "프로필아빠", PetGender.MALE);
+        Long mother = createPet(owner, "프로필엄마", PetGender.FEMALE);
+        makePublic(father);
+        petService.addRelation(owner, new PetRelationRequest(mother, father, RelationType.MOTHER));
+
+        var profile = nfcTagService.publicProfile(viewer, father);
+        assertThat(profile.pet().name()).isEqualTo("프로필아빠");
+        assertThat(profile.pet().serialNo()).isEqualTo(serialOf(father));
+        // 비공개 부모 카드 — 이름은 있지만 일련번호는 남에게 안 간다
+        assertThat(profile.parents()).singleElement().satisfies(p -> {
+            assertThat(p.name()).isEqualTo("프로필엄마");
+            assertThat(p.serialNo()).isNull();
+        });
+        // 사육자 본인에게는 비공개 개체도 일련번호가 간다
+        assertThat(nfcTagService.publicProfile(owner, mother).pet().serialNo()).isEqualTo(serialOf(mother));
+
+        org.assertj.core.api.Assertions.assertThatThrownBy(() -> nfcTagService.publicProfile(viewer, mother))
+                .isInstanceOf(io.bitpet.common.exception.BusinessException.class);
+    }
+
     private String page(String path, int expected) throws Exception {
         return mockMvc.perform(get(path))
                 .andExpect(status().is(expected))

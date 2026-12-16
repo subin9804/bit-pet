@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/api/api_client.dart';
 import '../../../core/api/api_response.dart';
+import '../../nfc/data/models/tag_models.dart';
 import 'models/pet_models.dart';
 
 final petRepositoryProvider = Provider<PetRepository>((ref) {
@@ -201,12 +202,12 @@ class PetRepository {
     return apiRes.data!;
   }
 
-  /// 남의 공개 개체 조회 — 비공개면 서버가 404로 뭉갠다
-  Future<PetCard> getPublicPet(int petId) async {
-    final res = await _dio.get('/pets/$petId/public');
+  /// 남의 공개 개체 프로필 — 이름표와 같은 응답 (2026-12-16). 비공개면 서버가 404로 뭉갠다
+  Future<NfcPetProfile> getPublicProfile(int petId) async {
+    final res = await _dio.get('/pets/$petId/public-profile');
     final apiRes = ApiResponse.fromJson(
       res.data as Map<String, dynamic>,
-      (d) => PetCard.fromJson(d as Map<String, dynamic>),
+      (d) => NfcPetProfile.fromJson(d as Map<String, dynamic>),
     );
     if (!apiRes.success || apiRes.data == null) {
       throw ApiException(

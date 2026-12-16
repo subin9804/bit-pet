@@ -7,6 +7,7 @@ import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/stat_card.dart';
 import '../../pet/presentation/widgets/pedigree_parent_card.dart';
 import '../../pet/presentation/widgets/pet_hero_card.dart';
+import '../../pet/presentation/widgets/pet_memo_block.dart';
 import '../../pet/data/models/pet_models.dart';
 import '../data/models/tag_models.dart';
 
@@ -20,7 +21,11 @@ import '../data/models/tag_models.dart';
 class NfcPetProfileView extends StatelessWidget {
   final NfcPetProfile profile;
 
-  const NfcPetProfileView({super.key, required this.profile});
+  /// 이름표를 찍어 들어왔는지. false 면 가계도·사육자 프로필에서 누른 공개 개체다 (2026-12-16) —
+  /// 스택 아래에 화면이 있으니 ✕(홈으로) 대신 뒤로가기, 제목도 '이름표'가 아니라 '개체 정보'.
+  final bool viaTag;
+
+  const NfcPetProfileView({super.key, required this.profile, this.viaTag = true});
 
   @override
   Widget build(BuildContext context) {
@@ -30,13 +35,16 @@ class NfcPetProfileView extends StatelessWidget {
       appBar: AppBar(
         backgroundColor: AppColors.brandTintSoft,
         titleSpacing: 0,
-        // 딥링크로 들어온 화면이라 스택 아래가 비어 있다 — 닫으면 홈으로
-        leading: IconButton(
-          tooltip: '닫기',
-          icon: const Icon(Icons.close),
-          onPressed: () => context.go('/home'),
-        ),
-        title: const Text('이름표'),
+        // 딥링크로 들어온 화면이라 스택 아래가 비어 있다 — 닫으면 홈으로.
+        // 가계도에서 왔으면 기본 뒤로가기
+        leading: viaTag
+            ? IconButton(
+                tooltip: '닫기',
+                icon: const Icon(Icons.close),
+                onPressed: () => context.go('/home'),
+              )
+            : null,
+        title: Text(viaTag ? '이름표' : '개체 정보'),
       ),
       body: ListView(
         padding: EdgeInsets.zero,
@@ -266,6 +274,8 @@ class _InfoCard extends StatelessWidget {
               ),
             ),
           ],
+          // 개체 메모 — 공개 개체일 때만 서버가 담는다 (2026-12-16)
+          PetMemoBlock(memo: pet.description),
         ],
       ),
     );

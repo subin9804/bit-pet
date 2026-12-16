@@ -281,6 +281,8 @@ class PetCard {
   final String? colorCode;
   final String? profileImageUrl;
   final String privateYn;
+  /// 개체 메모 (2026-12-16). 서버가 사육자이거나 공개 개체일 때만 채운다.
+  final String? description;
   /// 내가 사육하는 개체(OWNER/KEEPER)인지 → 전체 상세 `/pets/:id` 로 간다.
   /// false인데 [canOpenDetail]이 true면 남의 공개 개체이므로 공개 화면으로 보내야 한다.
   final bool isKeeper;
@@ -308,6 +310,7 @@ class PetCard {
     this.colorCode,
     this.profileImageUrl,
     this.privateYn = 'Y',
+    this.description,
     this.isKeeper = false,
     this.canOpenDetail = false,
     this.owner = const PetOwner(),
@@ -336,6 +339,7 @@ class PetCard {
         colorCode: pet.colorCode,
         profileImageUrl: pet.profileImageUrl,
         privateYn: pet.privateYn,
+        description: pet.description,
         isKeeper: true,
         canOpenDetail: true,
         owner: const PetOwner(isMe: true),
@@ -371,6 +375,7 @@ class PetCard {
         colorCode: json['colorCode'] as String?,
         profileImageUrl: json['profileImageUrl'] as String?,
         privateYn: json['privateYn'] as String? ?? 'Y',
+        description: json['description'] as String?,
         isKeeper: json['isKeeper'] as bool? ?? false,
         canOpenDetail: json['canOpenDetail'] as bool? ?? false,
         owner: json['owner'] != null

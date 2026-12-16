@@ -139,7 +139,25 @@ public class NfcTagService {
         PetMst pet = petRepository.findById(tag.getPetId())
                 .filter(p -> !p.isOrphaned())
                 .orElseThrow(() -> new BusinessException(ErrorCode.TAG_NOT_FOUND));
+        return profileOf(userId, pet);
+    }
 
+    /**
+     * 가계도에서 누른 남의 <b>공개</b> 개체 — 이름표와 같은 프로필 (2026-12-16 사용자 요청).
+     *
+     * <p>가계도 부모 카드를 누르면 따로 만든 공개 화면이 떴는데, 이름표 화면과 같은 걸로 통일했다.
+     * 이 경로는 실물 이름표가 없으므로 <b>공개 개체(또는 내가 사육하는 개체)만</b> 연다 —
+     * 비공개·고아·없는 개체는 전부 같은 404 ({@code PetService.getPublicCard} 와 같은 판정).
+     */
+    public NfcPetProfileResponse publicProfile(Long userId, Long petId) {
+        PetMst pet = petRepository.findById(petId)
+                .filter(p -> !p.isOrphaned())
+                .filter(p -> "N".equals(p.getPrivateYn()) || petKeeperService.isKeeper(userId, p.getId()))
+                .orElseThrow(() -> new BusinessException(ErrorCode.PET_NOT_FOUND));
+        return profileOf(userId, pet);
+    }
+
+    private NfcPetProfileResponse profileOf(Long userId, PetMst pet) {
         boolean keeper = petKeeperService.isKeeper(userId, pet.getId());
         // 체중은 최신 값 하나만 — 이력은 기록이라 이 경로로 내보내지 않는다
         Double latestWeight = weightRepository.findLatestByPetIds(List.of(pet.getId()))
@@ -239,8 +257,13 @@ public class NfcTagService {
                 galleryOf(pet.getId()),
                 weight.map(w -> w.getWeightG().doubleValue()).orElse(null),
                 weight.map(io.bitpet.record.domain.WeightDtl::getMeasuredAt).orElse(null),
+                "N".equals(pet.getPrivateYn()) ? blankToNull(pet.getDescription()) : null,
                 landingOwnerOf(pet.getId()),
                 parentsOf(pet));
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
     }
 
     private static List<String> morphNamesOf(PetMst pet) {

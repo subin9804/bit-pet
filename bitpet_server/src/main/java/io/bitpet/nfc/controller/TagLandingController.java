@@ -183,6 +183,7 @@ public class TagLandingController {
                     %s
                     %s
                     %s
+                    %s
                     <p class="note">사육 기록은 사육자만 볼 수 있어요.</p>
                   </main>
                 """.formatted(
@@ -193,6 +194,11 @@ public class TagLandingController {
                 chips.length() > 0 ? "<div class=\"chips\">" + chips + "</div>" : "",
                 rows.length() > 0 ? "<div class=\"card\">" + rows + "</div>" : "",
                 "<div class=\"parents\">" + parents + "</div>",
+                // 개체 메모 (2026-12-16) — 부모 밑, 갤러리 위. 공개 개체일 때만 서비스가 채운다. 줄바꿈은 그대로
+                pet.description() != null
+                        ? "<p class=\"section\">메모</p><div class=\"card\"><p class=\"bio\">"
+                                + escape(pet.description()) + "</p></div>"
+                        : "",
                 gallery.length() > 0
                         ? "<p class=\"section\">갤러리</p><div class=\"gallery\">" + gallery + "</div>"
                         : "");

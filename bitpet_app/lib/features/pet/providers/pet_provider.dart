@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/models/pet_models.dart';
 import '../data/pet_repository.dart';
+import '../../nfc/data/models/tag_models.dart';
 
 final petListProvider =
     StateNotifierProvider<PetListNotifier, AsyncValue<List<Pet>>>((ref) {
@@ -111,10 +112,10 @@ final genealogyProvider =
   return ref.watch(petRepositoryProvider).getGenealogy(petId);
 });
 
-/// 남의 공개 개체 — 가계도 카드에서 공개 개체를 눌렀을 때
-final publicPetProvider =
-    FutureProvider.family<PetCard, int>((ref, petId) {
-  return ref.watch(petRepositoryProvider).getPublicPet(petId);
+/// 남의 공개 개체 프로필(이름표와 같은 응답) — 가계도 카드에서 공개 개체를 눌렀을 때
+final publicPetProfileProvider =
+    FutureProvider.family<NfcPetProfile, int>((ref, petId) {
+  return ref.watch(petRepositoryProvider).getPublicProfile(petId);
 });
 
 /// 공개 프로필 — 가계도 카드의 '@닉네임' 탭

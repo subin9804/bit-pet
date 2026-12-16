@@ -43,6 +43,7 @@ import java.util.List;
 public class PetController {
 
     private final PetService petService;
+    private final io.bitpet.nfc.service.NfcTagService nfcTagService;   // 가계도 공개 개체 → 이름표와 같은 프로필
 
     /** POST /api/v1/pets/matings 구 엔드포인트 — 410 Gone 처리 (v5에서 /api/v1/pets/{petId}/matings 로 이전) */
     private static final ApiResponse<Void> MATING_GONE = ApiResponse.fail(
@@ -136,6 +137,14 @@ public class PetController {
             @AuthenticationPrincipal AuthPrincipal principal,
             @PathVariable Long petId) {
         return ApiResponse.ok(petService.getPublicCard(principal.userId(), petId));
+    }
+
+    @Operation(summary = "남의 공개 개체 프로필 — 이름표와 같은 응답 (가계도 부모 카드, 2026-12-16). 비공개 개체는 404")
+    @GetMapping("/{petId}/public-profile")
+    public ApiResponse<io.bitpet.nfc.dto.NfcPetProfileResponse> getPublicProfile(
+            @AuthenticationPrincipal AuthPrincipal principal,
+            @PathVariable Long petId) {
+        return ApiResponse.ok(nfcTagService.publicProfile(principal.userId(), petId));
     }
 
     @Operation(summary = "개체 정보 수정 (부분 수정)")

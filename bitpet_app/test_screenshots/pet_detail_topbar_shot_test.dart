@@ -10,6 +10,7 @@ void main() {
   final petJson = {
     'id': 1, 'name': '루나', 'gender': 'FEMALE', 'speciesName': '크레스티드 게코',
     'hatchingDate': '2025-06-01', 'latestWeightG': 42.5, 'serialNo': 'BP-0001',
+    'description': '밥 잘 먹는 순둥이예요.\n핸들링 가능, 저녁에 활발해요.',
   };
   final pet = Pet.fromJson(petJson);
   final overrides = [

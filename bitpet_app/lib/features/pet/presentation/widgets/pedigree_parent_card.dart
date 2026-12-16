@@ -261,7 +261,10 @@ class _PetCardSheet extends StatelessWidget {
           ),
           _SheetRow(
             label: '모프',
-            value: card.morphLabel.isEmpty ? '-' : card.morphLabel,
+            // 모프는 한글 이름으로 (2026-12-16 사용자 요청 — morphLabel 은 영문 우선이다)
+            value: card.morphs.isEmpty
+                ? '-'
+                : card.morphs.map((m) => m.nameKo).join(' · '),
           ),
           _SheetRow(label: '성별', value: _genderLabel),
           _SheetRow(label: card.terms.hatchDate, value: _hatchLabel),
