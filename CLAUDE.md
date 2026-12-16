@@ -418,6 +418,7 @@ features/
 예전엔 REFUSED 로그로 보냈는데, 서버가 먹이 없는 REFUSED 급여에선 급여 행을 안 만들어 **메모가 별도 메모 기록으로 샜다**.
 완료 여부(완료/미완료)는 '완료' 버튼으로만 정해진다. 급여 루틴에서 먹이 없이 메모만 적은 미완료 개체도
 **'급여' 기록(`food_type ''`) + 메모**로 남긴다 — ⛔ 별도 메모 기록으로 갈라지게 하지 말 것 (사용자 결정). 두 시트 모두 `enableDrag: false` + PopScope 확인 — 끌어 내리기는 PopScope 를 우회해 입력이 확인 없이 날아간다.
+**'모두 완료' 일괄 자동 입력은 개체마다 자기 직전 급여** (2026-12-16 사용자 지적 — 루틴 전체의 마지막 한 건이 모든 개체에 똑같이 들어갔다). `BulkConfirmSheet._perPetFeed` 로 개체별로 보내고, 직전 급여가 없는 개체는 비워서 완료한다. 편집기에서 직접 입력하면 공통 모드로 돌아가 모두에게 같은 내용이 들어간다
 
 ### 커뮤니티 화면 디자인 가이드 정렬 (2026-10-19)
 
@@ -702,14 +703,10 @@ private Map<String, Object> extraData;
   - 포그라운드 알림은 OS가 안 띄우므로 `flutter_local_notifications`로 직접 표시
   - 🚨 **MainActivity 에 `FLUTTER_NOTIFICATION_CLICK` intent-filter 필수** (2026-11-13). 서버가 notification 페이로드에 `click_action` 을 실어 보내서,
     받는 액티비티가 없으면 **알림을 눌러도 앱이 열리지 않는다**
-  - **알림 방식 2개** (2026-12-08 사용자 요청 — '무음'이 헷갈리고, 폰이 무음이면 안 울려야 한다): **푸시 알림**(SILENT, 채널 `routine_alert_push`, 한 번 울림) · **알람**(SOUND, 채널 `routine_alert_alarm`, 끌 때까지 반복 + 알람 화면). 둘 다 **폰 소리 모드를 따른다** — 알람 채널도 usage=notification 이라 무음이면 화면만 켜진다. ⛔ usage=alarm 으로 되돌리지 말 것. 예전 VIBRATE 는 앱이 '알람'으로 읽는다(서버 값·enum 그대로). 옛 채널(silent·sound·vibrate)은 앱 시작 때 지운다
-  - **루틴 알람 화면** (2026-12-08, Android): 알림만으로는 어디를 눌러야 꺼지는지 모르겠다는 제보로 추가.
-    - 알림 버튼: **끄기**(앱 안 열고 지움 → 반복 울림도 멈춤) 하나(2026-12-11 '울림 방식 바꾸기' 버튼은 사용자 요청으로 뺐다 — 방식은 마이페이지 > 알림 설정에서). 본문을 누르면 **방식과 상관없이 바로 홈** (2026-12-11 사용자 결정). 알람 화면(`/routine-alarm`, `RoutineAlarmScreen`)은 저절로 뜰 때만 — 잠금화면 전체화면, 앱 사용 중 울림. 탭과 전체화면은 같은 인텐트라 `MainActivity.markLaunch` 가 열리는 순간 잠금·화면꺼짐 여부로 가른다(`takeFullScreenLaunch`)
-    - 벨소리·진동 방식은 `fullScreenIntent` 로 **잠금화면 위에 알람 화면**이 뜬다(폰 사용 중이면 OS 가 상단 배너로만). 앱을 보고 있을 때 오면 앱이 직접 화면을 연다
-    - 화면 버튼: 완료하러 가기(잠금 해제 요청 → 홈 + `PerPetConfirmSheet`) · 미루기 · 끄기. **화면이 어떤 식으로든 닫히면 알림을 지워 울림을 멈춘다**
-    - 잠금화면 위 표시(showWhenLocked)는 `MainActivity` 가 **알람 인텐트로 열렸을 때만** 켜고, 화면이 닫히면 `tailog/alarm` 채널 `release` 로 끈다. ⛔ 매니페스트에 상시로 넣지 말 것 — 잠긴 폰에서 앱이 통째로 보인다
-    - Android 14+ 는 `USE_FULL_SCREEN_INTENT` 를 사용자가 켜야 한다 → 알림 설정에 '잠금화면에 알람 화면이 안 떠요' 안내(눌러서 시스템 설정). ⚠️ Play 는 알람·통화 앱이 아니면 이 권한을 기본 허용하지 않는다 — 콘솔 권한 신고서에서 사유를 적어야 할 수 있다
-    - **iOS 는 이 방식이 불가능하다** — 서드파티 앱은 잠금화면 전체화면을 띄울 수 없다. iOS 푸시 구현 때 Time Sensitive 알림 + 알림 탭 시 같은 알람 화면으로 간다
+  - **루틴 알림 = 일반 푸시 하나** (2026-12-17 사용자 결정). 알람 방식(끌 때까지 반복 + 잠금화면 알람 화면 `RoutineAlarmScreen` + 알림의 '끄기' 버튼 + `USE_FULL_SCREEN_INTENT`)을 통째로 걷어냈다.
+    - 이유: 폰을 쓰는 중엔 OS 가 배너를 몇 초 만에 접는다(삼성·Android 15, 전체화면 권한 허용 상태에서도). 배너를 놓친 사람에겐 이유 모를 반복 진동만 남고, 알림창을 내리면 반복이 멈춰 '끄기'도 의미가 없었다
+    - 서버는 그대로(`routine_alert_mode` 컬럼·enum, data-only 발송). 앱이 SOUND/VIBRATE 도 채널 `routine_alert_push`(한 번 울림)로 그린다. 알림 설정의 '알림 방식' 칸은 없다. 옛 채널(alarm·silent·sound·vibrate)은 앱 시작 때 지운다
+    - 루틴 알림을 누르면 홈. `MainActivity` 는 빈 FlutterActivity — ⛔ showWhenLocked·전체화면을 되살리려면 위 이유부터 다시 볼 것
 - **iOS 미구현**: Apple 개발자 계정 + APNs 인증 키 + `GoogleService-Info.plist` 필요. 현재 iOS는 `firebase_options.dart`에서 `UnsupportedError` → main에서 catch되어 푸시 없이 실행
 
 ### NFC 태그 이름표 (v2)
@@ -766,6 +763,9 @@ private Map<String, Object> extraData;
   갤러리는 넣었다가 뺐다(사용자 결정 2026-11-20) — 대표사진 한 장만. 체중은 **최신 값 하나**만 (사용자 요청 2026-11-20, PetCard 가 아니라 이 응답에만 — PetCard 는 가계도에도 나간다). ⛔ 갤러리·기록·체중 이력·메모를 더하지 말 것. 소유자는 스캔과 같은 규칙(사육자에게만)
   - 앱: `TagResolverScreen` 의 OWNED_BY_OTHER 가 `NfcPetProfileView` 를 그린다 (`PetHeroCard.card` + 밴드에 걸친 최근 체중 칸).
     프로필을 못 받으면 예전 '이미 등록된 이름표' 안내로 떨어진다
+- **개체 메모(`pet_mst.description`) 노출** (2026-12-16 사용자 요청 — 적어도 어디에도 안 보여 의미가 없었다): 내 개체 정보 카드 맨 아래 · 남의 **공개** 개체(앱 이름표/공개 화면) · 웹 `/t`·`/p` 페이지에 '메모' 칸.
+  `PetCardResponse.description` 은 **사육자이거나 공개 개체일 때만** 채운다. ⚠️ 이름표 경로는 비공개 개체도 열리지만 **비공개면 메모는 빠진다** (`TagLandingPet.description` 도 같은 규칙). 앱 공용 위젯 `PetMemoBlock`, 비면 칸 자체가 없다
+- **비공개 개체 일련번호는 남에게 안 보낸다** (2026-12-16): `PetCardResponse.serialNo` 가 사육자·공개 개체가 아니면 null — 이름표 히어로의 일련번호 칩·가계도 바텀시트 어디에도 안 뜬다
 - **재연결(rebind)은 확인을 강제한다**: 내 다른 개체에 붙어 있는 태그면 409 `TAG_REBIND_CONFIRM_REQUIRED`(어느 개체인지 메시지에 담김)
   → 앱이 확인 다이얼로그를 띄우고 `rebind=true` 로 재요청. 남의 개체에 붙은 태그는 409 `TAG_ALREADY_LINKED` — 확인으로 넘길 수 없다
   - ℹ️ **rebind 는 "이름표를 다른 개체로 옮기는 기능"이 아니다.** 이름이 각인돼 있어 실제 이동은 성립하지 않는다.
@@ -824,6 +824,11 @@ private Map<String, Object> extraData;
 | `assertOwner` (OWNER 전용) | 개체 삭제·벌크 삭제 / 공유 초대·해제 / 입분양(소유권 이전) |
 
 **기준은 "되돌릴 수 있는가 / 소유권이 움직이는가"** 이지 중요도가 아니다.
+
+**보낸 공유 초대함** (2026-12-16 사용자 지적 — 받은 초대함만 있고 보낸 초대는 개체 화면마다 들어가야 보였다):
+마이 > 공유 관리 > '보낸 공유 초대'(`/share/sent`, `ShareInboxScreen(sent: true)` — 받은 초대함과 같은 배치 카드, 배지는 '분양').
+서버 `GET /pets/share/invitations/sent/batches`(내가 보낸 PENDING, 만료는 EXPIRED 로 넘기고 뺀다) ·
+`POST /pets/share/batches/{batchId}/cancel`(보낸 사람의 PENDING 만, 없으면 `SHARE_INVITATION_NOT_FOUND`). 취소 후 `petSentInvitationsProvider` 도 갱신
 
 두 역할은 실질적으로 공동 사육자이고 **대부분 가족**이라, 일상 동작을 소유자에게 묶어두면 함께
 키우는 쪽이 계속 막힌다. 동시에 **사장-직원처럼 수직 관계**일 수도 있으므로 되돌릴 수 없거나
@@ -995,9 +1000,10 @@ SUPER_ADMIN 이라고 남의 개체 기록을 고칠 수 없다.
   - `isOrphaned` = `user_id IS NULL`(V53 익명화) **또는 탈퇴로 소프트 삭제된 계정**. 화면에선 둘 다 '정보 없음'
 - **가계도 노드는 `PetResponse`가 아니라 `PetCardResponse`** — 남의 개체가 섞이는 자리라 메모·입양일·최근 체중이 따라 나가면 안 된다
   - `isKeeper`(전체 상세 가능) / `canOpenDetail`(= isKeeper || 공개)을 서버가 파생시켜 내린다
-- API: `GET /pets/{petId}/genealogy`, `GET /pets/{petId}/public`(비공개는 404), `GET /users/{userId}/profile`,
+- API: `GET /pets/{petId}/genealogy`, `GET /pets/{petId}/public-profile`(이름표와 같은 `NfcPetProfileResponse`, 비공개는 404 · 2026-12-16. 구 `/public` 은 남아 있으나 앱이 안 쓴다), `GET /users/{userId}/profile`,
   `GET /pets/by-serial/card`(부모 선택용 — **정확 일치**로만 남의 개체를 연다. 목록 열람은 없음)
-- 앱: `PedigreeParentCard`(썸네일 + 소유자 12sp / 개체명 15sp, **탭 타겟 분리**), 비공개 개체는 최소 정보 바텀시트,
+- 앱: `PedigreeParentCard`(썸네일 + 소유자 12sp / 개체명 15sp, **탭 타겟 분리**), 비공개 개체는 최소 정보 바텀시트(모프 한글 이름),
+  **공개 개체는 이름표 화면(`NfcPetProfileView(viaTag: false)` — 뒤로가기 + '개체 정보')을 그대로 쓴다** (2026-12-16 사용자 요청. 전용 '개체 정보' 목록 화면은 걷어냄),
   화면 `/pets/:id/public`·`/users/:userId`
   - 소유자 줄은 `isMe`면 **아예 렌더링하지 않는다**. 유저명이 보인다 = 남의 개체라는 신호
 - **가계도 탭** (2026-10-16): 개체 상세 `기록 | 캘린더 | 갤러리 | 가계도`. **부모가 하나라도 등록된 개체에만** 탭이 생긴다
