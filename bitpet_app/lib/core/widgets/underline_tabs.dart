@@ -61,8 +61,7 @@ class AppUnderlineTabs extends StatelessWidget {
                           ),
                         ),
                       ),
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 160),
+                      Container(
                         height: 3,
                         decoration: BoxDecoration(
                           color: i == index

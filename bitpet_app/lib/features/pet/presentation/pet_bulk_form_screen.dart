@@ -814,8 +814,8 @@ class _GenderPicker extends StatelessWidget {
                 right: val == _options.last.$1 ? 0 : 8),
             child: GestureDetector(
               onTap: () => onChanged(val),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
+              // 바로 바꾼다 — 페이드하면 잠깐 두 칸이 같이 선택돼 보인다 (2026-12-20)
+              child: Container(
                 padding: const EdgeInsets.symmetric(vertical: 12),
                 decoration: BoxDecoration(
                   borderRadius: AppRadius.brMd,

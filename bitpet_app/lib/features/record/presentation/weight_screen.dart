@@ -977,8 +977,7 @@ class _Segment extends StatelessWidget {
           final active = value == o;
           return GestureDetector(
             onTap: () => onChange(o),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 120),
+            child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 color: active ? AppColors.card : Colors.transparent,

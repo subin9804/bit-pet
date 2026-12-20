@@ -1299,8 +1299,7 @@ class _WeightUnitToggle extends StatelessWidget {
           final sel = selected == u;
           return GestureDetector(
             onTap: () => onChanged(u),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 150),
+            child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 borderRadius: AppRadius.brSm,
@@ -1640,8 +1639,7 @@ class _PrecisionTab extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 130),
+      child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
         decoration: BoxDecoration(
           borderRadius: AppRadius.brSm,

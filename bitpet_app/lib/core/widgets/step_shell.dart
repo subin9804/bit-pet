@@ -669,8 +669,12 @@ class PaleSegment extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     // 트랙은 입력칸(`AppRadius.brLg`)과 같은 모양이고, 선택칸은 그 안에 들어가므로
-    // 한 단계 작은 `brMd` 다. 예전엔 트랙도 선택칸도 직각에 테두리만 있어서
-    // 이 줄만 다른 앱에서 가져온 것처럼 보였다.
+    // 한 단계 작은 `brMd` 다.
+    //
+    // 선택 표시(흰 칸)는 **하나만 그려서 옮긴다** (2026-12-20). 칸마다 따로 페이드하면
+    // 바꾸는 150ms 동안 이전 칸과 새 칸이 같이 선택돼 보였다.
+    final index = options.indexOf(value);
+    const duration = Duration(milliseconds: 200);
     return Container(
       padding: const EdgeInsets.all(4),
       decoration: const BoxDecoration(
@@ -678,43 +682,61 @@ class PaleSegment extends StatelessWidget {
         color: AppColors.paleBgAlt,
         border: Border.fromBorderSide(BorderSide(color: AppColors.paleLine)),
       ),
-      child: Row(
-        children: options.map((o) {
-          final sel = value == o;
-          return Expanded(
-            child: GestureDetector(
-              onTap: () => onChange(o),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 150),
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: BoxDecoration(
-                  borderRadius: AppRadius.brMd,
-                  color: sel ? AppColors.surface : Colors.transparent,
-                  // 선택 표시는 채움과 그림자로 충분하다. 테두리까지 더하면
-                  // 트랙 테두리와 2겹이 되어 그 줄만 두꺼워 보인다.
-                  boxShadow: sel
-                      ? const [
-                          BoxShadow(
-                            color: AppColors.shadowSoft,
-                            blurRadius: 4,
-                            offset: Offset(0, 1),
-                          ),
-                        ]
-                      : null,
-                ),
-                child: Text(
-                  o,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: 13,
-                    color: sel ? AppColors.primary : AppColors.paleInk2,
+      child: Stack(
+        children: [
+          if (index >= 0)
+            Positioned.fill(
+              child: AnimatedAlign(
+                duration: duration,
+                curve: Curves.easeOutCubic,
+                alignment: Alignment(
+                    options.length == 1 ? 0 : -1 + 2 * index / (options.length - 1), 0),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / options.length,
+                  heightFactor: 1,
+                  child: const DecoratedBox(
+                    // 선택 표시는 채움과 그림자로 충분하다. 테두리까지 더하면
+                    // 트랙 테두리와 2겹이 되어 그 줄만 두꺼워 보인다.
+                    decoration: BoxDecoration(
+                      borderRadius: AppRadius.brMd,
+                      color: AppColors.surface,
+                      boxShadow: [
+                        BoxShadow(
+                          color: AppColors.shadowSoft,
+                          blurRadius: 4,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
             ),
-          );
-        }).toList(),
+          Row(
+            children: options.map((o) {
+              final sel = value == o;
+              return Expanded(
+                child: GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => onChange(o),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    child: AnimatedDefaultTextStyle(
+                      duration: duration,
+                      // 앱 기본 글꼴 위에 덮는다 — 그냥 TextStyle 이면 글꼴이 통째로 빠진다
+                      style: DefaultTextStyle.of(context).style.copyWith(
+                        fontWeight: FontWeight.w600,
+                        fontSize: 13,
+                        color: sel ? AppColors.primary : AppColors.paleInk2,
+                      ),
+                      child: Text(o, textAlign: TextAlign.center),
+                    ),
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
       ),
     );
   }
