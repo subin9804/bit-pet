@@ -194,8 +194,9 @@ public class TimelineService {
             }
             case MEMO -> {
                 table = "memo_dtl"; timeCol = "logged_at";
-                // 빈 content = "메모 미입력" (메모 없이 완료한 CUSTOM 루틴 기록)
-                summaryExpr = "COALESCE(NULLIF(SUBSTRING(content, 1, 20), ''), '메모 미입력')";
+                // 빈 content = 메모 없이 완료한 CUSTOM 루틴 기록 → '[루틴이름] 완료' (2026-10-15 사용자 결정).
+                // 루틴을 못 찾으면 '메모 미입력'. r = 아래 LEFT JOIN routine_mst
+                summaryExpr = "COALESCE(NULLIF(SUBSTRING(t.content, 1, 20), ''), '[' || r.title || '] 완료', '메모 미입력')";
             }
             case MATING -> {
                 // mating_dtl has male_pet_id / female_pet_id, not pet_id

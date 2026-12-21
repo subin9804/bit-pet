@@ -15,6 +15,10 @@ import io.bitpet.record.memo.service.MemoService;
 import io.bitpet.record.service.RecordService;
 import io.bitpet.record.timeline.dto.RecordTimelineItem;
 import io.bitpet.record.timeline.service.TimelineService;
+import io.bitpet.routine.domain.RoutineType;
+import io.bitpet.routine.dto.RoutineCompleteBatchRequest;
+import io.bitpet.routine.dto.RoutineCreateRequest;
+import io.bitpet.routine.service.RoutineService;
 import io.bitpet.support.IntegrationTestBase;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -44,6 +48,7 @@ class RecordsByDateBoundaryIntegrationTest extends IntegrationTestBase {
     @Autowired private RecordService recordService;
     @Autowired private MemoService memoService;
     @Autowired private TimelineService timelineService;
+    @Autowired private RoutineService routineService;
 
     private static final LocalDate NOV1 = LocalDate.of(2026, 11, 1);
     private static final LocalDate NOV2 = LocalDate.of(2026, 11, 2);
@@ -100,6 +105,32 @@ class RecordsByDateBoundaryIntegrationTest extends IntegrationTestBase {
                 .singleElement().satisfies(i -> assertThat(i.tags()).containsExactly("SHED"));
         assertThat(items).filteredOn(i -> "그냥 메모".equals(i.summary()))
                 .singleElement().satisfies(i -> assertThat(i.tags()).isNullOrEmpty());
+    }
+
+    /** 메모 없이 완료한 루틴은 홈 시트·최근 기록·개체 타임라인 모두 '[루틴이름] 완료' (2026-12-21 사용자 지적) */
+    @Test
+    void 메모_없이_완료한_루틴은_루틴이름_완료로_뜬다() {
+        Long user = signup();
+        Long pet = createPet(user);
+        Long routine = routineService.createRoutine(user, new RoutineCreateRequest(
+                RoutineType.CUSTOM, "온욕", 3, null, false, List.of(pet),
+                null, null, null, null, null, null)).id();
+        routineService.completeBatch(user, routine, new RoutineCompleteBatchRequest(
+                MIDNIGHT.plusHours(12).toInstant(), null, null, null, null));
+        memoService.createMemo(pet, user,
+                new MemoCreateRequest("그냥 메모", MIDNIGHT.plusHours(13), null, null));
+
+        assertThat(recordService.getRecordsByDate(user, NOV2))
+                .filteredOn(r -> "MEMO".equals(r.recordType()))
+                .extracting(RecentRecordResponse::summary)
+                .containsExactlyInAnyOrder("[온욕] 완료", "");
+        assertThat(recordService.getRecentRecords(user, 10))
+                .filteredOn(r -> "MEMO".equals(r.recordType()))
+                .extracting(RecentRecordResponse::summary)
+                .containsExactlyInAnyOrder("[온욕] 완료", "그냥 메모");
+        assertThat(timelineService.getTimeline(pet, user, NOV2, null, null, null, 50).items())
+                .extracting(RecordTimelineItem::summary)
+                .containsExactlyInAnyOrder("[온욕] 완료", "그냥 메모");
     }
 
     // -------------------------------------------------------------------------

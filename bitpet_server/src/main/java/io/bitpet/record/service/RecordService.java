@@ -304,11 +304,15 @@ public class RecordService {
                         petColorMap.get(c.getPetId()),
                         c.getCleanedAt(), cleaningTypeKo(c.getCleaningType()), c.getMemo())));
 
-        memoRepository.findAllByPetIdInOrderByLoggedAtDesc(petIds, page).forEach(m ->
+        List<MemoDtl> recentMemos = memoRepository.findAllByPetIdInOrderByLoggedAtDesc(petIds, page);
+        Map<Long, String> recentTitles = routineTitles(recentMemos);
+        recentMemos.forEach(m ->
                 all.add(RecentRecordResponse.of("MEMO", m.getId(), m.getPetId(),
                         petNameMap.getOrDefault(m.getPetId(), ""),
                         petColorMap.get(m.getPetId()),
-                        m.getLoggedAt(), truncate(m.getContent(), 50), m.getContent())));
+                        m.getLoggedAt(),
+                        isBlank(m.getContent()) ? emptyMemoLabel(m, recentTitles) : truncate(m.getContent(), 50),
+                        m.getContent())));
 
         all.sort(Comparator.comparing(RecentRecordResponse::createdAt).reversed());
         return all.subList(0, Math.min(limit, all.size()));
@@ -363,13 +367,14 @@ public class RecordService {
         // MEMO: memo_dtl (루틴 CUSTOM 완료 메모 + 단독 메모 모두 포함 — routine_id 유무로 구분 가능)
         List<MemoDtl> memos = memoRepository.findDay(petIds, from, to);
         Map<Long, List<String>> memoTags = loadMemoTagCodes(memos);
+        Map<Long, String> memoRoutineTitles = routineTitles(memos);
         memos.forEach(m -> all.add(RecentRecordResponse.of(
                         "MEMO", m.getId(), m.getPetId(),
                         petNameMap.getOrDefault(m.getPetId(), ""),
                         petColorMap.get(m.getPetId()),
                         m.getLoggedAt(),
                         // 빈 content 는 memo 칸이 비므로 요약 쪽에 라벨을 둔다
-                        m.getContent() == null || m.getContent().isBlank() ? "메모 미입력" : "",
+                        isBlank(m.getContent()) ? emptyMemoLabel(m, memoRoutineTitles) : "",
                         m.getContent(),
                         memoTags.getOrDefault(m.getId(), List.of()))));
 
@@ -495,5 +500,34 @@ public class RecordService {
         if (!petKeeper.isKeeper(userId, petId)) {
             throw new BusinessException(ErrorCode.RECORD_ACCESS_DENIED);
         }
+    }
+
+    // ── 메모 없이 완료한 루틴 기록의 표시 ───────────────────────────────────────
+    //
+    // 내용이 빈 메모는 메모 없이 완료한 CUSTOM 루틴이다 — '[루틴이름] 완료' 로 적는다
+    // (2026-10-15 사용자 결정, 앱 Memo.displayContent 와 같은 규칙). '메모 미입력' 만으로는
+    // 빠뜨린 것처럼 읽힌다. 루틴 이름을 못 찾으면(직접 쓴 빈 메모) '메모 미입력'.
+    // ⚠️ 내용이 있는 메모에는 루틴 이름을 붙이지 않는다 — 기록은 루틴에 종속되지 않는다.
+
+    private static boolean isBlank(String s) {
+        return s == null || s.isBlank();
+    }
+
+    private static String emptyMemoLabel(MemoDtl m, Map<Long, String> titles) {
+        String title = m.getRoutineId() == null ? null : titles.get(m.getRoutineId());
+        return title != null ? "[" + title + "] 완료" : "메모 미입력";
+    }
+
+    /** 빈 메모들이 가리키는 루틴 제목. 지운 루틴(soft delete)도 이름은 남아 있으니 같이 찾는다. */
+    private Map<Long, String> routineTitles(List<MemoDtl> memos) {
+        List<Long> ids = memos.stream()
+                .filter(m -> isBlank(m.getContent()) && m.getRoutineId() != null)
+                .map(MemoDtl::getRoutineId).distinct().toList();
+        if (ids.isEmpty()) return Map.of();
+        String marks = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        Map<Long, String> out = new java.util.HashMap<>();
+        jdbc.query("SELECT id, title FROM routine_mst WHERE id IN (" + marks + ")",
+                (rs, i) -> out.put(rs.getLong("id"), rs.getString("title")), ids.toArray());
+        return out;
     }
 }
