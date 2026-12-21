@@ -42,7 +42,9 @@ void main() {
         overrides: [routineRepositoryProvider.overrideWithValue(_FakeRepo())],
         before: (t) async {
       await t.pump(const Duration(milliseconds: 100));
-      await t.tap(find.text('일괄 자동 입력'));
+      await t.tap(find.text('급여 내용'));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.tap(find.text('마리마다 직전 급여 불러오기'));
       for (var i = 0; i < 5; i++) { await t.pump(const Duration(milliseconds: 100)); }
     });
   });

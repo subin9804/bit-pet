@@ -786,7 +786,7 @@ class _FeedEditorSheetState extends State<FeedEditorSheet> {
 
     // 화면 위 오버레이로 띄운다 — 편집 상태(_editor)를 부모가 들고 있어서
     // 라우트 시트로 옮기면 입력할 때마다 부모 setState 가 시트에 닿지 않는다.
-    // 대신 겉모양은 공용 [AppSheet] 그대로 쓴다: 제목 위치·주 버튼 하나·날짜는 맨 아래
+    // 대신 겉모양은 공용 [AppSheet] 그대로 쓴다: 제목 위치·주 버튼 하나·날짜는 본문 위(2026-12-21)
     // (2026-10-30 — 이 시트만 X·'취소'·큰 제목이 따로 놀았다).
     return OverlaySheet(
       onClose: widget.onClose,

@@ -268,12 +268,12 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
               summaryActive: false,
               open: _feedOpen,
               onToggle: () => setState(() => _feedOpen = !_feedOpen),
-              trailing: _lastFeedByPet.isEmpty
-                  ? null
-                  : AccordionActionChip(label: '일괄 자동 입력', onTap: _autoFill),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  if (_lastFeedByPet.isNotEmpty)
+                    FeedAutoFillButton(
+                        label: '마리마다 직전 급여 불러오기', onTap: _autoFill),
                   if (_perPetFeed != null) ...[
                     _PerPetFeedList(
                       pets: pets.where((s) => !s.isCompleted).toList(),

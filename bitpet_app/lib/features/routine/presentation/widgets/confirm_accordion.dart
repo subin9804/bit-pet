@@ -23,7 +23,8 @@ class ConfirmAccordion extends StatelessWidget {
   final VoidCallback onToggle;
   final Widget child;
 
-  /// 헤더 오른쪽 작은 동작 (예: 급여 '자동 입력'). 접힌 상태에서도 보인다.
+  /// 헤더 오른쪽 작은 표시. 헤더 탭(펼치기)과 겹치므로 **누르는 동작은 넣지 말 것** —
+  /// 급여 자동 입력은 [FeedAutoFillButton] 으로 칸 안에 둔다.
   final Widget? trailing;
 
   const ConfirmAccordion({
@@ -106,29 +107,36 @@ class ConfirmAccordion extends StatelessWidget {
   }
 }
 
-/// [ConfirmAccordion.trailing] 에 넣는 작은 알약 버튼 (급여 '자동 입력' 등).
-/// 헤더 탭(펼치기)과 겹치지 않게 자기 탭을 먼저 가져간다.
-class AccordionActionChip extends StatelessWidget {
+/// 급여 칸 **안쪽 맨 위**에 두는 '직전 급여 불러오기' 버튼.
+///
+/// ⚠️ 예전엔 칸 제목줄 오른쪽(펼치기 화살표 옆) 알약이었다. 칸을 펼치려고 누르다
+/// 같이 눌려 원치 않게 채워졌다 (2026-12-21 사용자 지적). 칸을 펼쳐야만 보이는
+/// 자리로 옮겼다 — ⛔ 제목줄로 되돌리지 말 것.
+class FeedAutoFillButton extends StatelessWidget {
   final String label;
-  final VoidCallback? onTap;
+  final VoidCallback onTap;
 
-  const AccordionActionChip({super.key, required this.label, this.onTap});
+  const FeedAutoFillButton(
+      {super.key, this.label = '직전 급여 불러오기', required this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-        decoration: BoxDecoration(
-          color: AppColors.brandTint,
-          borderRadius: AppRadius.brPill,
-        ),
-        child: Text(
-          label,
-          style: AppTextStyles.label.copyWith(
-              color: AppColors.brandTintInk, fontWeight: FontWeight.w700),
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Align(
+        alignment: Alignment.centerLeft,
+        child: TextButton.icon(
+          onPressed: onTap,
+          style: TextButton.styleFrom(
+            minimumSize: const Size(0, 36),
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            backgroundColor: AppColors.brandTint,
+            foregroundColor: AppColors.brandTintInk,
+            shape: const StadiumBorder(),
+            textStyle: AppTextStyles.label.copyWith(fontWeight: FontWeight.w700),
+          ),
+          icon: const Icon(Icons.history, size: 16),
+          label: Text(label),
         ),
       ),
     );

@@ -18,10 +18,14 @@ import '../theme/app_text_styles.dart';
 /// | 1 | 핸들 | 항상. 끌어내릴 수 있다는 유일한 표시 |
 /// | 2 | 제목(+ 보조 한 줄) | |
 /// | 3 | [petSelector] | **항상 맨 위.** "무엇에 대한 기록인지"가 먼저다 |
-/// | 4 | [child] | 시트마다 다른 본문 |
-/// | 5 | [dateField] | **항상 마지막.** 대개 오늘이라 안 건드린다 |
+/// | 4 | [dateField] | **본문 바로 위.** 무엇(개체) → 언제(날짜) → 무엇을(본문) 순 |
+/// | 5 | [child] | 시트마다 다른 본문 |
 /// | 6 | 주 버튼 | **전폭 하나.** 두 개를 나란히 두지 말 것 |
 /// | 7 | 키보드 회피 | `viewInsets` 만큼 띄우고 본문을 스크롤로 만든다 |
+///
+/// ℹ️ 날짜는 2026-12-21 까지 **맨 아래**였다('대개 오늘이라 안 건드린다'). 사용자 지적 —
+/// 폼 끝에 날짜 한 줄만 따로 떨어져 있어 균형이 안 맞았고, FAB 기록 시트는 이미 날짜가 위였다.
+/// ⛔ 다시 아래로 내리지 말 것.
 ///
 /// ⛔ 주 버튼 옆에 '취소'를 두지 말 것 — 시트는 끌어내리거나 바깥을 눌러 닫는다.
 /// 버튼이 둘이면 둘 다 안 읽힌다.
@@ -49,10 +53,10 @@ class AppSheet extends StatelessWidget {
   /// 슬롯 3 — 개체 선택. 개체와 무관한 시트(설정·약관)는 null.
   final Widget? petSelector;
 
-  /// 슬롯 4 — 본문.
+  /// 슬롯 5 — 본문.
   final Widget child;
 
-  /// 슬롯 5 — 날짜/시각 선택. 날짜가 없는 시트는 null.
+  /// 슬롯 4 — 날짜/시각 선택. 본문 위에 놓인다. 날짜가 없는 시트는 null.
   final Widget? dateField;
 
   /// 슬롯 6 — 주 버튼 라벨. null 이면 버튼 없이 본문만 있는 시트가 된다
@@ -151,11 +155,11 @@ class AppSheet extends StatelessWidget {
                         petSelector!,
                         const SizedBox(height: AppSpacing.xl),
                       ],
-                      child,
                       if (dateField != null) ...[
-                        const SizedBox(height: AppSpacing.xl),
                         dateField!,
+                        const SizedBox(height: AppSpacing.xl),
                       ],
+                      child,
                       const SizedBox(height: AppSpacing.xxl),
                     ],
                   ),

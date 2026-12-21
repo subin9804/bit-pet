@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_colors.dart';
-import '../../../../core/widgets/app_chip.dart';
+import '../../../../core/theme/app_text_styles.dart';
 import '../../data/food_catalog.dart';
 import '../../data/feed_recent_repository.dart';
 import 'feed_item_modal.dart';
@@ -112,35 +112,13 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
 
         // 거식이면 목록도 추가 버튼도 없다. 남는 건 메모뿐이고 그건 바깥이 그린다.
         if (!_hasRefused) ...[
-          // ── 최근 급여 ────────────────────────────────────
-          // 같은 걸 또 주는 날엔 여기서 끝난다 (탭 2회). 모달까지 가는 경로는
-          // 새 조합을 만들 때만 쓴다.
-          //
-          // 한때 이 줄을 '급여 내용' 섹션 안, 목록과 추가 버튼 사이에 넣어봤다.
-          // 논리적으로는 맞았지만(칩도 버튼도 목록을 채우는 도구다) **읽히지
-          // 않았다** — 칩과 `_ItemRow` 가 배경·테두리·모서리까지 거의 같은
-          // 모양이라, 목록 바로 밑에 붙자 이미 담긴 항목으로 보였다.
-          // 그래서 셋으로 갈라둔다: 자리가 다르고(목록 위), 제목이 있고,
-          // 칩마다 `＋` 가 붙는다.
-          if (widget.petId != null)
-            _RecentChips(
-              petId: widget.petId!,
-              bandColor: widget.bandColor,
-              onPick: (f, starter) async {
-                // 흔한 먹이(기록 없는 개체)는 양을 모르니 그 종류가 골라진 입력 창을 연다
-                if (starter) {
-                  final item = await showFeedItemModal(context,
-                      bandColor: widget.bandColor, initial: f);
-                  if (item == null) return;
-                  widget.onChanged([...widget.items, item]);
-                  _remember(item);
-                  return;
-                }
-                widget.onChanged([...widget.items, f]);
-                _remember(f);
-              },
-            ),
-
+          // ── 급여 내용 → 담는 칸 ─────────────────────────
+          // 담긴 것(흰 카드)과 담는 것(회색 칸)을 **모양으로** 가른다 (2026-12-21 사용자:
+          // '빠른 추가'와 '급여 내용'이 시각적으로 겹쳐 복잡해 보인다). 전엔 '빠른 추가'
+          // 제목 + 흰 테두리 칩이 목록 위에 따로 섰는데, 칩과 `_ItemRow` 가 둘 다 흰 바탕
+          // 테두리 둥근 상자라 제목 두 개 아래 같은 것이 두 줄 쌓인 것처럼 읽혔다.
+          // 이제 최근 조합 칩은 `＋ 급여 추가` 와 **한 회색 칸 안에** 있다 — 회색 칸 =
+          // 누르면 담기는 곳. ⛔ 칩을 칸 밖(목록 위·사이)으로 다시 꺼내지 말 것.
           const SizedBox(height: AppSpacing.xl),
           const _SectionLabel('급여 내용'),
           const SizedBox(height: AppSpacing.sm),
@@ -153,66 +131,150 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
               onRemove: () => _remove(e.key),
             ),
           )),
-          _AddButton(onTap: _add),
+          _AddZone(
+            petId: widget.petId,
+            added: widget.items,
+            onAdd: _add,
+            onPick: (f, starter) async {
+              // 흔한 먹이(기록 없는 개체)는 양을 모르니 그 종류가 골라진 입력 창을 연다
+              if (starter) {
+                final item = await showFeedItemModal(context,
+                    bandColor: widget.bandColor, initial: f);
+                if (item == null) return;
+                widget.onChanged([...widget.items, item]);
+                _remember(item);
+                return;
+              }
+              widget.onChanged([...widget.items, f]);
+              _remember(f);
+            },
+          ),
         ],
       ],
     );
   }
 }
 
-// ── 최근 조합 ─────────────────────────────────────────────────────────────────
-/// 누르면 **바로 담긴다.** 고르는 게 아니라 하는 것이라 선택 상태가 없다
-/// (그래서 `AppChip` 은 항상 `selected: false` 로 쓴다).
+// ── 담는 칸 ───────────────────────────────────────────────────────────────────
+/// `＋ 급여 추가` 와 최근 조합 칩을 담은 회색 칸 하나.
 ///
-/// 기록이 없는 개체·처음 쓰는 기기에서는 **섹션째** 그리지 않는다. 빈 자리에
-/// '최근 급여 없음' 같은 문구를 두면 아무것도 할 수 없는 줄만 남는다.
-class _RecentChips extends ConsumerWidget {
-  final int petId;
-  final Color bandColor;
+/// 칩은 누르면 **바로 담긴다.** 고르는 게 아니라 하는 것이라 선택 상태가 없다.
+/// 이미 목록에 담긴 조합은 칩에서 뺀다 — 같은 게 위(담김)·아래(담기) 두 번 보이면
+/// 어느 쪽이 담긴 건지 다시 헷갈린다.
+///
+/// 기록이 없는 개체·여러 마리 자리(`petId == null`)에선 칩 줄째 없고 버튼만 남는다.
+class _AddZone extends ConsumerWidget {
+  final int? petId;
+  final List<FeedFormData> added;
+  final VoidCallback onAdd;
   final void Function(FeedFormData form, bool starter) onPick;
 
-  const _RecentChips({
+  const _AddZone({
     required this.petId,
-    required this.bandColor,
+    required this.added,
+    required this.onAdd,
     required this.onPick,
   });
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final recent = ref.watch(recentFeedsProvider(petId));
-
-    // 로딩·에러도 빈 화면이다. 로컬 SQLite 한 방이라 로딩이 눈에 띌 일이 없고,
+    // 로딩·에러도 칩 없음이다. 로컬 SQLite 한 방이라 로딩이 눈에 띌 일이 없고,
     // 실패해도 잃는 건 단축키뿐이라 `＋ 급여 추가` 로 다 할 수 있다.
-    final data = recent.valueOrNull;
-    final list = data?.items ?? const <FeedFormData>[];
+    final data = petId == null ? null : ref.watch(recentFeedsProvider(petId!)).valueOrNull;
     final starter = data?.starter ?? false;
-    if (list.isEmpty) return const SizedBox.shrink();
+    final taken = added.map(FeedRecentRepository.signatureOf).toSet();
+    final chips = (data?.items ?? const <FeedFormData>[])
+        .where((f) => starter || !taken.contains(FeedRecentRepository.signatureOf(f)))
+        .toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: AppSpacing.xl),
-        // '최근' 이 아니라 '빠른 추가' 다. 이름이 **동사**여야 누르는 것임이 읽힌다
-        // ('최근 기록' 은 홈 피드와도 겹쳐서 어느 최근인지 헷갈렸다).
-        const _SectionLabel('빠른 추가'),
-        const SizedBox(height: AppSpacing.sm),
-        Wrap(
-          spacing: AppSpacing.sm,
-          runSpacing: AppSpacing.sm,
-          children: list
-              .map((f) => AppChip(
-                    // `＋` 를 라벨에 직접 붙인다. `AppChip` 에 아이콘 슬롯이 없기도 하지만,
-                    // 아래 `＋ 급여 추가` 버튼과 **같은 기호를 공유하는 것 자체가 설명**이다 —
-                    // ＋ 가 붙은 건 누르면 목록에 담기는 것, 안 붙은 건 이미 담긴 것.
-                    label: '＋ ${f.summary}',
-                    selected: false,
-                    onTap: () => onPick(f, starter),
-                  ))
-              .toList(),
-        ),
-      ],
+    return Container(
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        color: AppColors.paleBgAlt,
+        borderRadius: AppRadius.brLg,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          InkWell(
+            onTap: onAdd,
+            borderRadius: AppRadius.brLg,
+            child: const Padding(
+              padding: EdgeInsets.symmetric(vertical: 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.add, size: 16, color: AppColors.paleInk2),
+                  SizedBox(width: AppSpacing.sm),
+                  Text('급여 추가',
+                    style: TextStyle(
+                      fontSize: 13, fontWeight: FontWeight.w700,
+                      color: AppColors.paleInk2,
+                    )),
+                ],
+              ),
+            ),
+          ),
+          if (chips.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(starter ? '자주 주는 먹이' : '최근 급여',
+                      style: const TextStyle(
+                        fontSize: 11, fontWeight: FontWeight.w600,
+                        color: AppColors.paleInk3,
+                      )),
+                  const SizedBox(height: AppSpacing.sm),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    runSpacing: AppSpacing.sm,
+                    children: [
+                      for (final f in chips)
+                        _QuickChip(label: f.summary, onTap: () => onPick(f, starter)),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
     );
   }
+}
+
+/// 회색 칸 안의 흰 알약. **테두리가 없다** — 테두리 있는 흰 상자는 담긴 항목(`_ItemRow`)의 모양이다.
+class _QuickChip extends StatelessWidget {
+  final String label;
+  final VoidCallback onTap;
+  const _QuickChip({required this.label, required this.onTap});
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: AppColors.card,
+    shape: const StadiumBorder(),
+    child: InkWell(
+      onTap: onTap,
+      customBorder: const StadiumBorder(),
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(10, 7, 12, 7),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(Icons.add, size: 14, color: AppColors.brandAction),
+            const SizedBox(width: 4),
+            Text(label,
+                style: const TextStyle(
+                  fontSize: 12, fontWeight: FontWeight.w600,
+                  color: AppColors.ink2,
+                )),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 // ── 급여 / 거식 ───────────────────────────────────────────────────────────────
@@ -282,6 +344,8 @@ class _RefusedSegment extends StatelessWidget {
       duration: _dur,
       curve: _curve,
       style: TextStyle(
+        // AnimatedDefaultTextStyle 은 물려받은 글꼴을 덮어써서 앱 글꼴이 빠진다 — 직접 넣는다
+        fontFamily: AppTextStyles.fontFamily,
         fontSize: 13,
         fontWeight: on ? FontWeight.w700 : FontWeight.w600,
         color: on ? AppColors.primary : AppColors.paleInk3,
@@ -289,41 +353,6 @@ class _RefusedSegment extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 11),
         child: Text(label, textAlign: TextAlign.center),
-      ),
-    ),
-  );
-}
-
-// ── 급여 추가 ──────────────────────────────────────────────────────────────────
-/// 담긴 항목(테두리 있는 카드)과 **같은 것으로 읽히면 안 된다** — 이건 담긴 내용이 아니라
-/// 담는 자리다. 그래서 테두리 없이 바닥을 한 톤 눌러 홈처럼 보이게 둔다.
-/// (`paleBg` 는 `card` 와 같은 값이라 여기선 쓸 수 없다 — 차이가 안 난다.)
-class _AddButton extends StatelessWidget {
-  final VoidCallback onTap;
-  const _AddButton({required this.onTap});
-
-  @override
-  Widget build(BuildContext context) => GestureDetector(
-    onTap: onTap,
-    behavior: HitTestBehavior.opaque,
-    child: Container(
-      width: double.infinity,
-      padding: const EdgeInsets.symmetric(vertical: 14),
-      decoration: const BoxDecoration(
-        color: AppColors.paleBgAlt,
-        borderRadius: AppRadius.brLg,
-      ),
-      child: const Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(Icons.add, size: 16, color: AppColors.paleInk2),
-          SizedBox(width: AppSpacing.sm),
-          Text('급여 추가',
-            style: TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w700,
-              color: AppColors.paleInk2,
-            )),
-        ],
       ),
     ),
   );

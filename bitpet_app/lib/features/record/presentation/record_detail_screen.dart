@@ -1139,7 +1139,7 @@ class _EditorSheetState extends State<_EditorSheet> {
     final title = e.isEdit ? '기록 수정' : '기록 추가';
 
     // 급여 편집 시트(feed_detail_screen)와 같은 이유로 오버레이로 띄우되 겉모양은
-    // 공용 [AppSheet] — X·'취소' 없이 주 버튼 하나, 날짜는 맨 아래 (2026-10-30).
+    // 공용 [AppSheet] — X·'취소' 없이 주 버튼 하나, 날짜는 본문 위 (2026-12-21, 전엔 맨 아래).
     // 끌어내려 닫기는 [OverlaySheet] 가 준다.
     return OverlaySheet(
       onClose: widget.onClose,
