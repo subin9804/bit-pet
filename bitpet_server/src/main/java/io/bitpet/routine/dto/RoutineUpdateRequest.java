@@ -33,5 +33,11 @@ public record RoutineUpdateRequest(
         List<Integer> daysOfWeek,
         List<Integer> daysOfMonth,
         /** 완료 시 기록을 남길지. <b>null 이면 지금 값을 유지한다</b>. 체중 루틴은 늘 true */
-        Boolean recordEnabled
+        Boolean recordEnabled,
+        /**
+         * 대상 개체 전체 목록. <b>null 이면 지금 연결을 유지한다</b> (활성 토글은 안 보낸다).
+         * 값이 오면 이 목록과 똑같아지도록 빠진 개체는 끊고 새 개체는 잇는다.
+         * 2026-12-22 전까지는 이 필드가 없어 앱이 보내도 서버가 버렸다 — 수정 화면에서 개체를 바꿔도 저장이 안 됐다.
+         */
+        List<Long> petIds
 ) {}

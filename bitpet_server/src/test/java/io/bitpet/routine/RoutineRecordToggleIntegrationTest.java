@@ -115,7 +115,7 @@ class RoutineRecordToggleIntegrationTest extends IntegrationTestBase {
 
     private static RoutineUpdateRequest update(RoutineType type, Boolean recordEnabled) {
         return new RoutineUpdateRequest(type, "루틴", 3, null, false, null, null, null,
-                null, null, null, recordEnabled);
+                null, null, null, recordEnabled, null);
     }
 
     private int count(String table, Long pet) {

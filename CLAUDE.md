@@ -329,6 +329,7 @@ features/
   `WEEKDAY`(ISO 요일 1=월…7=일, CSV) / `MONTHDAY`(1~31, 32=말일, CSV — 그 달에 없는 날은 건너뜀).
   - 요일·날짜 모드의 `cycle_days` 는 서버가 7/30 으로 맞춘다 — 미루기 프리셋 길이로만 쓰인다
   - 수정 요청의 `cycleMode` 가 null 이면 **기존 방식 유지** (활성 토글이 방식 없이 보낸다)
+  - **수정 요청의 `petIds` 로 대상 개체를 바꾼다** (2026-12-22). null 이면 유지(활성 토글), 값이 오면 그 목록과 같아지게 끊고 잇는다(`RoutineService.syncPets`), 빈 목록은 400. 활성 재계산은 연결 0 → 1 이상일 때만 — 꺼 둔 루틴을 다시 켜지 않게. 전엔 필드가 없어 앱이 보내도 버려졌다
   - 방식·요일·날짜가 **실제로 바뀔 때만** 예정일 재계산 + 미룸 해제 (`RoutineMst.changeCycle`)
   - 다음 해당일 계산은 서버 `RoutineMst.nextOccurrenceOnOrAfter` / 앱 `RoutineCycle.nextOnOrAfter` 가 같은 규칙
 - **미루기** (V9): `postpone` 은 `postponed_from` 에 직전 예정일을 남긴다 — **마지막 1회만** 되돌릴 수 있다.

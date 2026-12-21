@@ -183,8 +183,43 @@ public class RoutineService {
         if (req.startAt() != null) {
             routine.reschedule(req.startAt().atZone(SEOUL).toLocalDate());
         }
+        if (req.petIds() != null) {
+            syncPets(userId, routineId, req.petIds());
+        }
         List<Long> petIds = routinePetRepository.findPetIdsByRoutineId(routineId);
         return RoutineResponse.from(routine, petIds);
+    }
+
+    /**
+     * 수정 화면에서 고른 대상 개체로 연결을 맞춘다. 빠진 개체는 끊고 새 개체는 잇는다.
+     * 활성 상태는 연결이 0 ↔ 1 이상으로 바뀔 때만 다시 계산한다 — 사용자가 꺼 둔 루틴을
+     * 개체 하나 바꿨다고 다시 켜지 않게.
+     */
+    private void syncPets(Long userId, Long routineId, List<Long> requested) {
+        java.util.LinkedHashSet<Long> wanted = new java.util.LinkedHashSet<>(requested);
+        wanted.remove(null);
+        if (wanted.isEmpty()) {
+            throw new BusinessException(ErrorCode.INVALID_INPUT, "대상 개체를 하나 이상 골라 주세요");
+        }
+        List<Long> current = routinePetRepository.findPetIdsByRoutineId(routineId);
+        boolean wasEmpty = current.isEmpty();
+        for (Long petId : current) {
+            if (!wanted.contains(petId)) {
+                routinePetRepository.deleteByRoutineIdAndPetId(routineId, petId);
+            }
+        }
+        for (Long petId : wanted) {
+            if (!current.contains(petId)) {
+                verifyPetAccessible(userId, petId);
+                routinePetRepository.save(RoutinePetRls.builder()
+                        .routineId(routineId)
+                        .petId(petId)
+                        .build());
+            }
+        }
+        if (wasEmpty) {
+            routineMaintenance.refreshActive(routineId);
+        }
     }
 
     /** 요일·날짜 모드는 선택이 하나 이상이고 범위 안이어야 한다 (DB CHECK 와 같은 규칙을 400 으로 먼저 알린다) */
