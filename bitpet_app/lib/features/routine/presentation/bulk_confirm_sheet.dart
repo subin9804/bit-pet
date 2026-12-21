@@ -271,16 +271,18 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  if (_lastFeedByPet.isNotEmpty)
-                    FeedAutoFillButton(
-                        label: '마리마다 직전 급여 불러오기', onTap: _autoFill),
-                  if (_perPetFeed != null) ...[
+                  // 불러오면 편집기를 감춘다 (2026-12-22) — 마리마다 채웠는데 공통 입력 폼이 또 있으면
+                  // 뭘 더 적어야 하나 헷갈린다. '직접 입력'로 되돌리면 다시 나온다
+                  if (_perPetFeed != null)
                     _PerPetFeedList(
                       pets: pets.where((s) => !s.isCompleted).toList(),
                       feeds: _perPetFeed!,
-                    ),
-                    const SizedBox(height: AppSpacing.md),
-                  ],
+                      onReset: () => setState(() => _perPetFeed = null),
+                    )
+                  else ...[
+                  if (_lastFeedByPet.isNotEmpty)
+                    FeedAutoFillButton(
+                        label: '마리마다 직전 급여 불러오기', onTap: _autoFill),
                   FeedItemsEditor(
                     items: _feedItems,
                     bandColor: _accent,
@@ -290,6 +292,7 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
                       if (items.isNotEmpty) _perPetFeed = null;
                     }),
                   ),
+                  ],
                 ],
               ),
             ),
@@ -314,48 +317,41 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
   }
 }
 
-/// 자동 입력 후 개체마다 무엇이 들어갈지 — 이름 · 직전 급여 한 줄씩.
+/// 자동 입력 결과 한 줄. 개체별 목록은 2026-12-22 걷어냈다 — 마릿수만큼 길어지고, 고칠 수도
+/// 없는 걸 미리 보여줄 이유가 없다(저장한 뒤 기록에서 보면 된다).
 class _PerPetFeedList extends StatelessWidget {
   final List<TodayPetStatus> pets;
   final Map<int, List<FeedFormData>> feeds;
-  const _PerPetFeedList({required this.pets, required this.feeds});
+  final VoidCallback onReset;
+  const _PerPetFeedList(
+      {required this.pets, required this.feeds, required this.onReset});
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final filled = pets.where((p) => feeds[p.petId] != null).length;
+    final empty = pets.length - filled;
+    return Row(
       children: [
-        Text('개체마다 직전 급여로 채웠어요', style: AppTextStyles.caption),
-        const SizedBox(height: AppSpacing.sm),
-        for (final pet in pets)
-          Padding(
-            padding: const EdgeInsets.only(bottom: 6),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(
-                  width: 88,
-                  child: Text(pet.petName,
-                      overflow: TextOverflow.ellipsis,
-                      style: AppTextStyles.sub
-                          .copyWith(fontWeight: FontWeight.w700)),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Text(
-                    feeds[pet.petId]?.map((f) => f.summary).join(', ') ??
-                        '직전 급여 없음',
-                    style: feeds[pet.petId] == null
-                        ? AppTextStyles.sub.copyWith(color: AppColors.ink3)
-                        : AppTextStyles.sub,
-                  ),
-                ),
-              ],
-            ),
+        const Icon(Icons.check_circle, size: 16, color: AppColors.brandAction),
+        const SizedBox(width: 6),
+        Expanded(
+          child: Text(
+            empty == 0
+                ? '$filled마리 직전 급여로 채움'
+                : '$filled마리 채움 · $empty마리 기록 없음',
+            style: AppTextStyles.sub.copyWith(fontWeight: FontWeight.w600),
           ),
-        const SizedBox(height: 2),
-        Text('모두 같은 내용으로 넣으려면 아래에서 직접 입력하세요',
-            style: AppTextStyles.caption.copyWith(color: AppColors.ink3)),
+        ),
+        TextButton(
+          onPressed: onReset,
+          style: TextButton.styleFrom(
+            foregroundColor: AppColors.brandAction,
+            textStyle: const TextStyle(
+                fontFamily: AppTextStyles.fontFamily,
+                fontSize: 13, fontWeight: FontWeight.w700),
+          ),
+          child: const Text('직접 입력'),
+        ),
       ],
     );
   }

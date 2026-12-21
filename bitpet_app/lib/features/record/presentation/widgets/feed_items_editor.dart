@@ -6,6 +6,7 @@ import '../../data/food_catalog.dart';
 import '../../data/feed_recent_repository.dart';
 import 'feed_item_modal.dart';
 import '../../../../core/theme/app_dimens.dart';
+import '../../../../core/widgets/app_buttons.dart';
 
 export '../../data/food_catalog.dart' show FeedFormData, FoodType, FeedingSupplement;
 
@@ -117,8 +118,10 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
           // '빠른 추가'와 '급여 내용'이 시각적으로 겹쳐 복잡해 보인다). 전엔 '빠른 추가'
           // 제목 + 흰 테두리 칩이 목록 위에 따로 섰는데, 칩과 `_ItemRow` 가 둘 다 흰 바탕
           // 테두리 둥근 상자라 제목 두 개 아래 같은 것이 두 줄 쌓인 것처럼 읽혔다.
-          // 이제 최근 조합 칩은 `＋ 급여 추가` 와 **한 회색 칸 안에** 있다 — 회색 칸 =
-          // 누르면 담기는 곳. ⛔ 칩을 칸 밖(목록 위·사이)으로 다시 꺼내지 말 것.
+          // 2026-12-22: 그 뒤 칩을 회색 칸에 넣었는데, 시트 바탕(canvas)이 같은 회색이라 칸이
+          // 묻혀 효과가 없었다(사용자: 여전히 닮아서 한 번 더 봐야 한다). 이제 **모양 셋**으로
+          // 가른다 — 담긴 것 = 흰 카드 + 초록 ✓, 담기 버튼 = 초록 테두리 버튼,
+          // 최근 급여 = 연초록 알약 + ＋. ⛔ 칩을 흰 면·테두리로 되돌리지 말 것.
           const SizedBox(height: AppSpacing.xl),
           const _SectionLabel('급여 내용'),
           const SizedBox(height: AppSpacing.sm),
@@ -131,6 +134,7 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
               onRemove: () => _remove(e.key),
             ),
           )),
+          if (widget.items.isNotEmpty) const SizedBox(height: AppSpacing.xs),
           _AddZone(
             petId: widget.petId,
             added: widget.items,
@@ -156,7 +160,7 @@ class _FeedItemsEditorState extends ConsumerState<FeedItemsEditor> {
 }
 
 // ── 담는 칸 ───────────────────────────────────────────────────────────────────
-/// `＋ 급여 추가` 와 최근 조합 칩을 담은 회색 칸 하나.
+/// `＋ 급여 추가` 버튼과 그 아래 최근 조합 칩.
 ///
 /// 칩은 누르면 **바로 담긴다.** 고르는 게 아니라 하는 것이라 선택 상태가 없다.
 /// 이미 목록에 담긴 조합은 칩에서 뺀다 — 같은 게 위(담김)·아래(담기) 두 번 보이면
@@ -187,65 +191,37 @@ class _AddZone extends ConsumerWidget {
         .where((f) => starter || !taken.contains(FeedRecentRepository.signatureOf(f)))
         .toList();
 
-    return Container(
-      width: double.infinity,
-      decoration: const BoxDecoration(
-        color: AppColors.paleBgAlt,
-        borderRadius: AppRadius.brLg,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: onAdd,
-            borderRadius: AppRadius.brLg,
-            child: const Padding(
-              padding: EdgeInsets.symmetric(vertical: 14),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.add, size: 16, color: AppColors.paleInk2),
-                  SizedBox(width: AppSpacing.sm),
-                  Text('급여 추가',
-                    style: TextStyle(
-                      fontSize: 13, fontWeight: FontWeight.w700,
-                      color: AppColors.paleInk2,
-                    )),
-                ],
-              ),
-            ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        // 공용 버튼(가이드 — 버튼 색은 AppActionButton 만 정한다). 진한 초록 면이라
+        // 흰 카드(담긴 것)·연초록 알약(최근 급여)과 한눈에 갈린다
+        AppActionButton('급여 추가',
+            icon: Icons.add, onPressed: onAdd, height: 48),
+        if (chips.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.lg),
+          Text(starter ? '자주 주는 먹이 · 눌러서 담기' : '최근 급여 · 눌러서 담기',
+              style: const TextStyle(
+                fontSize: 11, fontWeight: FontWeight.w600,
+                color: AppColors.paleInk3,
+              )),
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.sm,
+            children: [
+              for (final f in chips)
+                _QuickChip(label: f.summary, onTap: () => onPick(f, starter)),
+            ],
           ),
-          if (chips.isNotEmpty)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                  AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(starter ? '자주 주는 먹이' : '최근 급여',
-                      style: const TextStyle(
-                        fontSize: 11, fontWeight: FontWeight.w600,
-                        color: AppColors.paleInk3,
-                      )),
-                  const SizedBox(height: AppSpacing.sm),
-                  Wrap(
-                    spacing: AppSpacing.sm,
-                    runSpacing: AppSpacing.sm,
-                    children: [
-                      for (final f in chips)
-                        _QuickChip(label: f.summary, onTap: () => onPick(f, starter)),
-                    ],
-                  ),
-                ],
-              ),
-            ),
         ],
-      ),
+      ],
     );
   }
 }
 
-/// 회색 칸 안의 흰 알약. **테두리가 없다** — 테두리 있는 흰 상자는 담긴 항목(`_ItemRow`)의 모양이다.
+/// 연초록 알약 + ＋. **흰 면·테두리를 쓰지 않는다** — 흰 테두리 카드는 담긴 항목(`_ItemRow`)의 모양이다.
+/// 회색 칸으로 가르던 때(2026-12-21)는 시트 바탕(canvas)과 칸이 같은 회색이라 묻혔다.
 class _QuickChip extends StatelessWidget {
   final String label;
   final VoidCallback onTap;
@@ -253,7 +229,7 @@ class _QuickChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Material(
-    color: AppColors.card,
+    color: AppColors.brandTint,
     shape: const StadiumBorder(),
     child: InkWell(
       onTap: onTap,
@@ -268,7 +244,7 @@ class _QuickChip extends StatelessWidget {
             Text(label,
                 style: const TextStyle(
                   fontSize: 12, fontWeight: FontWeight.w600,
-                  color: AppColors.ink2,
+                  color: AppColors.brandTintInk,
                 )),
           ],
         ),
@@ -401,16 +377,19 @@ class _ItemRow extends StatelessWidget {
         ),
         child: Row(
           children: [
+            // 담긴 표시. 최근 급여 칩의 ＋ 와 짝 — 담을 것은 ＋, 담긴 것은 ✓
             Container(
-              width: 6, height: 6,
-              decoration: BoxDecoration(color: bandColor, shape: BoxShape.circle),
+              width: 22, height: 22,
+              decoration: const BoxDecoration(
+                  color: AppColors.brandAction, shape: BoxShape.circle),
+              child: const Icon(Icons.check, size: 14, color: Colors.white),
             ),
             const SizedBox(width: AppSpacing.md),
             Expanded(
               child: Text(
                 label,
                 style: const TextStyle(
-                  fontSize: 13, fontWeight: FontWeight.w600, color: AppColors.primary,
+                  fontSize: 14, fontWeight: FontWeight.w700, color: AppColors.primary,
                 ),
               ),
             ),

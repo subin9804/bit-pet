@@ -12,16 +12,12 @@ const _recent = [
   FeedFormData(foodType: FoodType.custom, customText: '슈퍼푸드', sizeLabel: '2g'),
 ];
 
+// 실제 급여 기록 시트처럼 회색 바탕에 바로 — 흰 카드로 감싸면 시트에서 보이는 것과 달라진다 (2026-12-22)
 Widget _editor(List<FeedFormData> items) => Scaffold(
       backgroundColor: AppColors.canvas,
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: Container(
-          padding: const EdgeInsets.all(20),
-          decoration: BoxDecoration(
-              color: AppColors.card, borderRadius: BorderRadius.circular(20)),
-          child: FeedItemsEditor(items: items, onChanged: (_) {}, petId: 1),
-        ),
+        padding: const EdgeInsets.all(24),
+        child: FeedItemsEditor(items: items, onChanged: (_) {}, petId: 1),
       ),
     );
 
