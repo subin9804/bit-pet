@@ -48,4 +48,15 @@ void main() {
       for (var i = 0; i < 5; i++) { await t.pump(const Duration(milliseconds: 100)); }
     });
   });
+  testWidgets('대상 개체 칩 — 사진 없음', (t) async {
+    await shot(t, 'routine_bulk_targets',
+        const Scaffold(body: Align(alignment: Alignment.bottomCenter,
+            child: BulkConfirmSheet(routine: _routine))),
+        overrides: [routineRepositoryProvider.overrideWithValue(_FakeRepo())],
+        before: (t) async {
+      await t.pump(const Duration(milliseconds: 100));
+      await t.tap(find.text('대상 개체'));
+      for (var i = 0; i < 5; i++) { await t.pump(const Duration(milliseconds: 100)); }
+    });
+  });
 }

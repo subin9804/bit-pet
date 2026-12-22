@@ -5,7 +5,6 @@ import '../../../core/widgets/app_memo_field.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_dimens.dart';
-import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_input_styles.dart';
 import '../../../core/theme/app_text_styles.dart';
 import '../../../core/widgets/app_sheet.dart';
@@ -16,7 +15,6 @@ import '../data/routine_repository.dart';
 import '../providers/routine_provider.dart';
 import 'widgets/confirm_accordion.dart';
 import '../../record/providers/record_invalidation.dart';
-import '../../../core/widgets/app_network_image.dart';
 
 class BulkConfirmSheet extends ConsumerStatefulWidget {
   final TodayRoutine routine;
@@ -370,7 +368,7 @@ class _NameChip extends StatelessWidget {
     return Opacity(
       opacity: done ? 0.55 : 1,
       child: Container(
-        padding: const EdgeInsets.fromLTRB(4, 4, 8, 4),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
           color: done ? AppColors.bgAlt : AppColors.brandTint,
           borderRadius: AppRadius.brPill,
@@ -379,21 +377,6 @@ class _NameChip extends StatelessWidget {
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Container(
-              width: 22, height: 22,
-              clipBehavior: Clip.hardEdge,
-              decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.6)),
-              child: status.imageUrl != null
-                  ? AppNetworkImage(status.imageUrl,
-                      fit: BoxFit.cover,
-                      memWidth: 100,
-                      placeholder: AppIcon(AppIcons.petLine,
-                          size: AppIconSize.sm, color: AppColors.ink))
-                  : AppIcon(AppIcons.petLine,
-                      size: AppIconSize.sm, color: AppColors.ink),
-            ),
-            const SizedBox(width: 8),
             Text(
               status.petName,
               style: AppTextStyles.label.copyWith(
