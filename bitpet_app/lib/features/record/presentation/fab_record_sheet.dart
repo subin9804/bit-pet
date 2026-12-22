@@ -656,15 +656,29 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
       canPop: !unsaved,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final ok = await ConfirmModal.show(
+        // 'n마리 저장할까요?' — 저장 / 저장 안 함(버리고 닫기) / 바깥 탭(시트로 돌아감).
+        // 전엔 '입력한 내용을 버릴까요?' 였다 (2026-12-22, 루틴 개별 완료 시트와 같이 바꿈).
+        // n 은 푸터 'n마리 저장' 과 같은 수다.
+        final pets = _selectedPets(petsAsync);
+        final count = _pendingPets(pets).length;
+        final save = await ConfirmModal.showChoice(
           context,
-          title: '입력한 내용을 버릴까요?',
-          message: '아직 저장하지 않은 입력이 있어요. 닫으면 사라져요.',
-          confirmLabel: '버리고 닫기',
-          cancelLabel: '계속 작성',
-          isDangerous: true,
+          title: '$count마리 저장할까요?',
+          message: '저장하지 않으면 적은 내용이 사라져요.',
+          confirmLabel: '저장',
+          cancelLabel: '저장 안 함',
         );
-        if (ok && context.mounted) Navigator.of(context).pop();
+        if (save == null || !context.mounted) return;
+        if (!save) {
+          Navigator.of(context).pop();
+          return;
+        }
+        await _savePerPetAll(pets);
+        // 다 저장됐으면 마무리 화면 대신 바로 닫는다 — 닫으려던 사람이다
+        if (!context.mounted || _step != _FabStep.done) return;
+        final saved = _savedCount;
+        Navigator.of(context).pop();
+        showToast(context, '$saved마리 저장했어요', type: ToastType.success);
       },
       child: Container(
       constraints: BoxConstraints(maxHeight: screenH * 0.9),

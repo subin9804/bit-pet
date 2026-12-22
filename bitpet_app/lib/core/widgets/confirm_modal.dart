@@ -49,6 +49,26 @@ class ConfirmModal extends StatefulWidget {
     return result ?? false;
   }
 
+  /// 세 갈래 — 확인 `true`, 취소 버튼 `false`, **바깥을 눌러 닫으면 `null`**(아무것도 안 함).
+  /// 닫기 전 'n마리 저장할까요?' 처럼 취소 버튼도 동작(저장 안 하고 닫기)인 경우에 쓴다.
+  static Future<bool?> showChoice(
+    BuildContext context, {
+    required String title,
+    required String message,
+    required String confirmLabel,
+    required String cancelLabel,
+  }) =>
+      showDialog<bool>(
+        context: context,
+        barrierColor: AppColors.scrim,
+        builder: (_) => ConfirmModal(
+          title: title,
+          message: message,
+          confirmLabel: confirmLabel,
+          cancelLabel: cancelLabel,
+        ),
+      );
+
   @override
   State<ConfirmModal> createState() => _ConfirmModalState();
 }

@@ -1,8 +1,10 @@
-// 01d · 루틴 개별 완료 — peek 캐러셀 (2026-10-28 저장 방식 개편)
-// · 카드의 '○○ 완료' = **누르는 즉시 서버에 완료(COMPLETED)** 를 쓴다 (그때까지 적은 내용 포함)
-// · 급여·체중·메모 입력은 **푸터 'n마리 저장' 에서 한꺼번에** 저장한다
-// · **적은 게 있는 개체는 저장하면 자동으로 완료된다** (2026-12-21 사용자 결정).
-//   '완료' 버튼은 아무것도 안 적고 끝낸 개체를 위한 것이다.
+// 01d · 루틴 개별 완료 — peek 캐러셀
+// · 개체 카드의 **'완료' 체크는 켜고 끄는 표시**다 (2026-12-22 사용자 결정). 누른다고 바로
+//   저장되지 않는다 — 완료·내용·완료 취소 전부 **푸터 'n마리 저장' 한 번에** 저장한다.
+//   전(10-28~12-22)엔 '○○ 완료' 큰 버튼만 즉시 저장이고 내용은 푸터 저장이라, 둘의 차이를
+//   '적고 저장하면 완료돼요 · 적을 게 없으면 완료를 눌러 주세요' 같은 문구로 설명해야 했다.
+// · **내용을 적으면 체크가 저절로 켜진다** (적은 게 있는 개체는 완료로 저장된다, 2026-12-21).
+//   내용이 있는 개체의 체크를 끄면 적은 내용도 지운다(확인 후) — 미완료 + 내용은 없다.
 //   ⛔ '미완료 + 내용' 상태를 되살리지 말 것 — 예전(10-28~12-20)엔 완료를 안 누르고 적은
 //   내용을 루틴 로그 없는 보통 기록으로 저장했는데, 시트를 다시 열면 루틴 로그만 읽어
 //   복원하므로 **저장한 내용이 사라진 것처럼 보였다**.
@@ -16,6 +18,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/theme/app_icons.dart';
 import '../../../core/theme/app_input_styles.dart';
 import '../../../core/theme/app_text_styles.dart';
+import '../../../core/widgets/app_buttons.dart';
 import '../../../core/widgets/confirm_modal.dart';
 import '../../../core/widgets/toast_message.dart';
 import '../../record/presentation/widgets/feed_items_editor.dart';
@@ -32,7 +35,8 @@ class _PerPetRec {
   List<FeedFormData> feedItems;
   String memo;
   String weight; // WEIGHT 루틴 전용 — 완료 시 필수
-  bool done;
+  bool done; // 서버에 완료로 저장돼 있는가
+  bool checked; // 화면의 완료 체크 — 저장하면 이 값이 된다
   bool dirty; // 마지막 저장 이후 입력이 바뀌었는지 — 'n마리 저장' 대상 판단용
   bool feedOpen;
   bool memoOpen;
@@ -41,7 +45,8 @@ class _PerPetRec {
   final TextEditingController weightCtrl;
 
   _PerPetRec({required this.done, int? logId})
-      : feedItems = const [],
+      : checked = done,
+        feedItems = const [],
         memo = '',
         weight = '',
         dirty = false,
@@ -73,7 +78,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
   bool get _isFeed => widget.routine.routineType == RoutineType.FEEDING;
   bool get _isWeight => widget.routine.routineType == RoutineType.WEIGHT;
   bool get _isLast => _idx >= _pets.length - 1;
-  int get _completedCount => _rec.values.where((r) => r.done).length;
+  int get _completedCount => _rec.values.where((r) => r.checked).length;
 
   Color get _accent => switch (widget.routine.routineType) {
         RoutineType.FEEDING  => AppColors.petPeach,
@@ -124,6 +129,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
         if (log == null) continue;
         rec.savedLogId = log.id;
         rec.done = log.status == RoutineLogStatus.COMPLETED;
+        if (!rec.dirty) rec.checked = rec.done;
         if (log.memo != null && log.memo!.isNotEmpty) {
           rec.memo = log.memo!;
           rec.memoCtrl.text = log.memo!;
@@ -145,26 +151,38 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
     } catch (_) {}
   }
 
-  // ── 개체 완료 저장 (이 개체 완료 버튼) ───────────────────────────
-  Future<void> _completePet(TodayPetStatus pet) async {
+  // ── 완료 체크 켜고 끄기 (저장은 푸터에서) ──────────────────────────
+  // 내용이 있는 개체의 체크를 끄면 적은 내용도 지운다 — 남겨 두면 적은 게 있어
+  // 다시 켜지고, 미완료 + 내용은 저장할 방법이 없다(파일 머리 주석).
+  Future<void> _toggle(TodayPetStatus pet) async {
     final rec = _rec[pet.petId]!;
-    // 체중 루틴은 실측값 필수 (서버도 거부함)
-    if (_isWeight && rec.weightG == null) {
-      showToast(context, '${pet.petName}의 몸무게를 입력해 주세요', type: ToastType.warning);
+    if (!rec.checked) {
+      setState(() => rec.checked = true);
       return;
     }
-    setState(() => _saving = true);
-    try {
-      await _persistCompleted(pet);
-      if (mounted) {
-        setState(() {});
-        showToast(context, '${pet.petName} 완료', type: ToastType.success);
-      }
-    } catch (e) {
-      if (mounted) showToast(context, '저장 실패: $e', type: ToastType.error);
-    } finally {
-      if (mounted) setState(() => _saving = false);
+    if (_hasEnteredData(rec)) {
+      final ok = await ConfirmModal.show(
+        context,
+        title: '완료를 끌까요?',
+        message: '${pet.petName}에게 적은 내용도 같이 지워져요.',
+        confirmLabel: '끄고 지우기',
+        cancelLabel: '그대로 두기',
+        isDangerous: true,
+      );
+      if (!ok || !mounted) return;
     }
+    setState(() {
+      _clearInputs(rec);
+      rec.checked = false;
+      rec.dirty = true;
+    });
+  }
+
+  /// 입력이 바뀔 때마다 — 적은 게 있으면 완료 체크를 저절로 켠다
+  void _onInput(_PerPetRec rec) {
+    setState(() {
+      if (_hasEnteredData(rec)) rec.checked = true;
+    });
   }
 
   // ── 완료 저장 (신규 생성 또는 기존 로그 갈아끼우기) ─────────────────
@@ -193,6 +211,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
     );
     rec.savedLogId = log?.id;
     rec.done  = true;
+    rec.checked = true;
     rec.dirty = false;
     ref.read(todayRoutinesProvider.notifier)
         .updatePetStatus(widget.routine.id, pet.petId, true);
@@ -200,8 +219,8 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
     invalidatePetRecords(ref, pet.petId);
   }
 
-  // ── 내용을 다 지운 미완료 개체 정리 ─────────────────────────────────
-  // 예전 버전이 남긴 미완료(REFUSED) 로그만 해당한다 — 짝 기록(메모 포함)도 서버가 같이 지운다
+  // ── 완료를 끈 개체 정리 (완료 취소 · 예전 버전의 미완료 로그) ──────────
+  // 로그를 지우면 짝 기록(급여·체중·메모)도 서버가 같이 지운다
   Future<void> _clearPet(TodayPetStatus pet) async {
     final rec = _rec[pet.petId]!;
     final prevLogId = rec.savedLogId;
@@ -209,7 +228,10 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
       await ref.read(routineRepositoryProvider).deleteLog(prevLogId);
       rec.savedLogId = null;
     }
+    rec.done  = false;
     rec.dirty = false;
+    ref.read(todayRoutinesProvider.notifier)
+        .updatePetStatus(widget.routine.id, pet.petId, false);
     invalidatePetRecords(ref, pet.petId);
   }
 
@@ -221,39 +243,8 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
       (f.foodType == null ||
           (f.foodType!.isCustom && (f.customText ?? '').trim().isEmpty));
 
-  // ── 완료 취소 (완료됨 버튼 → 로그 삭제) ───────────────────────────
-  Future<void> _undoPet(TodayPetStatus pet) async {
-    final rec   = _rec[pet.petId]!;
-    final logId = rec.savedLogId;
-    // 입력칸도 비운다 — 서버가 짝 기록을 같이 지웠고, 남겨 두면 저장 때 다시 완료된다
-    if (logId == null) {
-      // 로그 ID 없이 로컬에서만 done=true인 경우 (드문 케이스)
-      setState(() => _resetInputs(rec));
-      ref.read(todayRoutinesProvider.notifier)
-          .updatePetStatus(widget.routine.id, pet.petId, false);
-      return;
-    }
-    setState(() => _saving = true);
-    try {
-      await ref.read(routineRepositoryProvider).deleteLog(logId);
-      rec.savedLogId = null;
-      ref.read(todayRoutinesProvider.notifier)
-          .updatePetStatus(widget.routine.id, pet.petId, false);
-      invalidatePetRecords(ref, pet.petId);
-      if (mounted) {
-        setState(() => _resetInputs(rec));
-      }
-    } catch (e) {
-      if (mounted) showToast(context, '취소 실패: $e', type: ToastType.error);
-    } finally {
-      if (mounted) setState(() => _saving = false);
-    }
-  }
-
-  void _resetInputs(_PerPetRec rec) {
+  void _clearInputs(_PerPetRec rec) {
     rec
-      ..done = false
-      ..dirty = false
       ..memo = ''
       ..weight = ''
       ..feedItems = const [];
@@ -268,14 +259,12 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
       (_isWeight && rec.weightG != null);
 
   // ── 'n마리 저장' 대상 ─────────────────────────────────────────────
-  //  · 완료한 개체: 완료 뒤에 고친 게 있으면(dirty) 완료 상태로 다시 쓴다
-  //    (체중 루틴에서 체중을 지웠으면 서버가 거부하므로 대상에서 뺀다)
-  //  · 완료 안 한 개체: 적은 게 있으면 **완료로** 저장한다.
-  //    다 지웠더라도 예전 미완료 로그가 있으면 지우러 간다
+  //  · 체크 켬 + 아직 완료 아님 → 완료로 저장 (적은 게 없으면 빈 완료)
+  //  · 체크 켬 + 이미 완료 → 완료 뒤에 고친 게 있을 때만 다시 쓴다
+  //  · 체크 끔 + 서버에 로그 있음 → 지운다 (완료 취소)
   bool _needsSave(_PerPetRec rec) {
-    if (!rec.dirty) return false;
-    if (rec.done) return !_isWeight || rec.weightG != null;
-    return _hasEnteredData(rec) || rec.savedLogId != null;
+    if (rec.checked) return !rec.done || rec.dirty;
+    return rec.done || rec.savedLogId != null;
   }
 
   List<TodayPetStatus> get _pendingPets =>
@@ -286,6 +275,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
   /// 전에는 '다음'·슬라이드·'종료' 때 지나온 개체를 그때그때 저장했고, 10-28 오전엔
   /// 완료 버튼을 푸터로 옮겼다. 사용자가 "버튼을 눌러야만 저장되는 건 불편하다" 며
   /// 완료는 즉시, 내용은 마지막에 한 번에 저장하자고 정했다 (2026-10-28).
+  /// 2026-12-22 부터는 완료 체크도 여기서 함께 저장한다(체크를 끈 개체는 완료 취소).
   ///
   /// ⚠️ 하나가 실패해도 나머지는 계속 보낸다. 성공한 개체는 dirty 가 꺼져 다시
   /// 누를 때 빠지고, 실패한 개체 장으로 옮겨 시트를 열어 둔다.
@@ -298,8 +288,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
     // 체중 루틴은 몸무게 없이 완료할 수 없다 — 메모만 적은 개체가 있으면 그 장으로 보낸다
     if (_isWeight) {
       final missing = targets
-          .where((p) => _rec[p.petId]!.weightG == null &&
-              _hasEnteredData(_rec[p.petId]!))
+          .where((p) => _rec[p.petId]!.checked && _rec[p.petId]!.weightG == null)
           .firstOrNull;
       if (missing != null) {
         final i = _pets.indexOf(missing);
@@ -315,7 +304,7 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
     for (final pet in targets) {
       try {
         final rec = _rec[pet.petId]!;
-        if (rec.done || _hasEnteredData(rec)) {
+        if (rec.checked) {
           await _persistCompleted(pet);
         } else {
           await _clearPet(pet);
@@ -384,15 +373,21 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
       canPop: pending.isEmpty,
       onPopInvokedWithResult: (didPop, _) async {
         if (didPop) return;
-        final discard = await ConfirmModal.show(
+        // 'n마리 저장할까요?' — 저장 / 저장 안 함(버리고 닫기) / 바깥 탭(시트로 돌아감).
+        // 전엔 '입력한 내용을 버릴까요?' 였는데, 닫으려는 사람 대부분은 저장하고 싶었다 (2026-12-22).
+        final save = await ConfirmModal.showChoice(
           context,
-          title: '입력한 내용을 버릴까요?',
-          message: '아직 저장하지 않은 입력이 있어요. 닫으면 사라져요.',
-          confirmLabel: '버리고 닫기',
-          cancelLabel: '계속 작성',
-          isDangerous: true,
+          title: '${pending.length}마리 저장할까요?',
+          message: '저장하지 않으면 바뀐 내용이 사라져요.',
+          confirmLabel: '저장',
+          cancelLabel: '저장 안 함',
         );
-        if (discard && context.mounted) Navigator.of(context).pop();
+        if (save == null || !context.mounted) return;
+        if (save) {
+          await _saveAll();
+        } else {
+          Navigator.of(context).pop();
+        }
       },
       child: Padding(
       padding: EdgeInsets.only(bottom: media.viewInsets.bottom),
@@ -518,10 +513,8 @@ class _PerPetConfirmSheetState extends ConsumerState<PerPetConfirmSheet> {
                     recordEnabled: widget.routine.recordEnabled,
                     accent: _accent,
                     saving: _saving,
-                    hasInput: _hasEnteredData(_rec[_pets[i].petId]!),
-                    onComplete: () => _completePet(_pets[i]),
-                    onUndo: () => _undoPet(_pets[i]),
-                    onChanged: () => setState(() {}),
+                    onToggle: () => _toggle(_pets[i]),
+                    onChanged: () => _onInput(_rec[_pets[i].petId]!),
                   ),
                 ),
               ),
@@ -555,10 +548,7 @@ class _PetPage extends StatelessWidget {
   final bool recordEnabled;
   final Color accent;
   final bool saving;
-  /// 적은 게 있는지 — 미완료 개체의 상태 알약을 '저장 시 완료'로 바꾼다
-  final bool hasInput;
-  final VoidCallback onComplete;
-  final VoidCallback onUndo;
+  final VoidCallback onToggle;
   final VoidCallback onChanged;
 
   const _PetPage({
@@ -569,9 +559,7 @@ class _PetPage extends StatelessWidget {
     this.recordEnabled = true,
     required this.accent,
     required this.saving,
-    this.hasInput = false,
-    required this.onComplete,
-    required this.onUndo,
+    required this.onToggle,
     required this.onChanged,
   });
 
@@ -633,73 +621,13 @@ class _PetPage extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(width: AppSpacing.sm),
-                      // 완료 알약 — 먹색(`primary`) 채움이었다. 검은 블록은
-                      // '완료'보다 '잠김'으로 읽힌다. 홈 루틴 행의 완료 표시와
-                      // 같은 연녹 알약을 쓴다.
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: AppSpacing.sm, vertical: 3),
-                        decoration: BoxDecoration(
-                          color: rec.done
-                              ? AppColors.brandTint
-                              : AppColors.bgAlt,
-                          borderRadius: AppRadius.brPill,
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            if (rec.done) ...[
-                              const Icon(Icons.check,
-                                  size: 13, color: AppColors.brandTintInk),
-                              const SizedBox(width: 3),
-                            ],
-                            Text(rec.done
-                                    ? '완료'
-                                    : hasInput
-                                        ? '저장 시 완료'
-                                        : '대기',
-                                style: AppTextStyles.label.copyWith(
-                                    fontWeight: FontWeight.w700,
-                                    color: rec.done
-                                        ? AppColors.brandTintInk
-                                        : AppColors.ink3)),
-                          ],
-                        ),
+                      // 완료 체크 — 누르면 켜고 끈다(저장은 푸터). 내용을 적으면 저절로 켜진다.
+                      // 큰 '○○ 완료' 버튼 + 설명 문구를 대신한다 (2026-12-22).
+                      _DoneToggle(
+                        on: rec.checked,
+                        onTap: saving ? null : onToggle,
                       ),
                     ],
-                  ),
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // '○○ 완료'는 누르는 즉시 서버에 완료를 쓴다(그때까지 적은 내용 포함).
-                  // 적기만 해도 푸터 'n마리 저장' 때 완료되므로, 이 버튼은 적을 게 없는 개체용이다.
-                  // (폭이 유한한 자리라 테마 `minimumSize` 의 무한 minWidth 가 문제되지 않는다)
-                  SizedBox(
-                    height: 48,
-                    child: rec.done
-                        ? OutlinedButton.icon(
-                            onPressed: saving ? null : onUndo,
-                            icon: const Icon(Icons.check_circle_outline,
-                                size: AppIconSize.md),
-                            label: const Text('완료 취소'),
-                          )
-                        : ElevatedButton.icon(
-                            onPressed: saving ? null : onComplete,
-                            icon: const Icon(Icons.check,
-                                size: AppIconSize.md),
-                            label: Text('${pet.petName} 완료',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis),
-                          ),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
-                  Text(
-                    rec.done
-                        ? '고친 내용은 아래 저장 버튼으로 반영돼요'
-                        : isWeight
-                            ? '몸무게를 적고 저장하면 완료돼요'
-                            : '적고 저장하면 완료돼요 · 적을 게 없으면 완료를 눌러 주세요',
-                    textAlign: TextAlign.center,
-                    style: AppTextStyles.caption,
                   ),
                 ],
               ),
@@ -793,14 +721,65 @@ class _PetPage extends StatelessWidget {
   }
 }
 
+// ── 완료 체크 알약 ───────────────────────────────────────────────
+// 꺼짐 = 흰 면 + 테두리 + 빈 원, 켜짐 = 진한 초록 면 + 흰 체크. 글자는 늘 '완료' —
+// 상태를 글자로 바꾸면('대기'/'저장 시 완료') 누르는 것인지 읽는 것인지 헷갈린다.
+class _DoneToggle extends StatelessWidget {
+  final bool on;
+  final VoidCallback? onTap;
+  const _DoneToggle({required this.on, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      button: true,
+      toggled: on,
+      label: '완료',
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: AppRadius.brPill,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 160),
+            padding: const EdgeInsets.fromLTRB(10, 8, 14, 8),
+            decoration: BoxDecoration(
+              color: on ? AppColors.brandAction : AppColors.bg,
+              borderRadius: AppRadius.brPill,
+              border: Border.all(
+                  color: on ? AppColors.brandAction : AppColors.border,
+                  width: 1.5),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(on ? Icons.check_circle : Icons.radio_button_unchecked,
+                    size: 20, color: on ? AppColors.bg : AppColors.ink3),
+                const SizedBox(width: 6),
+                Text('완료',
+                    style: AppTextStyles.label.copyWith(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: on ? AppColors.bg : AppColors.ink2)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 // ── 푸터 ─────────────────────────────────────────────────────────
 //
 // 마지막 개체 전까지 **주 버튼은 '다음 · 이름'** 이다 (2026-11-05 사용자 결정).
 // 예전엔 [이전][다음][n마리 저장] 이라 큰 '저장'에 눈이 먼저 가서, 한 마리 적고
 // 바로 저장해 버리게 됐다 — 의도한 흐름은 개체를 차례로 넘기며 적는 것이다.
-//  · 중간 개체: [저장 n](작게, 적은 게 있을 때만) [다음 · 코코 →](크게)
-//  · 마지막 개체: [이전] [n마리 저장](크게) — 저장할 게 없으면 '닫기'
-// '완료'는 카드 안 버튼이 즉시 저장하고, 급여·체중·메모 입력은 여기서 한꺼번에 저장한다.
+//  · 첫 개체: [다음 · 코코 ›]
+//  · 중간 개체: [‹] [저장 n] [다음 · 코코 ›] — 저장·다음은 같은 폭 (2026-12-22)
+//  · 마지막 개체: [‹] [n마리 저장] — 저장할 게 없으면 '닫기'
+// 전(11-05~12-22)엔 '저장 n' 이 작은 버튼으로 '이전' 자리에 있어 이전 버튼처럼 보였다.
+// 이전은 글자 없는 ‹ 아이콘 칸으로 따로 둔다.
 class _Footer extends StatelessWidget {
   final bool canPrev;
   final bool saving;
@@ -827,12 +806,6 @@ class _Footer extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isLast = nextName == null;
-    // 왼쪽 작은 버튼: 중간 개체에선 '저장 n'(적은 게 있을 때), 아니면 '이전'
-    final Widget? side = !isLast && pendingCount > 0
-        ? _FooterBtn(label: '저장 $pendingCount', onTap: saving ? null : onSave)
-        : canPrev
-            ? _FooterBtn(label: '이전', onTap: onPrev)
-            : null;
 
     // ⛔ 주 버튼 옆에 '취소'를 두지 않는다 — 시트는 핸들을 내리거나 바깥을 눌러 닫는다.
     return Container(
@@ -850,13 +823,27 @@ class _Footer extends StatelessWidget {
       ),
       child: Row(
         children: [
-          if (side != null) ...[side, const SizedBox(width: AppSpacing.sm)],
+          if (canPrev) ...[
+            _PrevBtn(onTap: onPrev),
+            const SizedBox(width: AppSpacing.sm),
+          ],
+          if (!isLast && pendingCount > 0) ...[
+            Expanded(
+              child: AppActionButton(
+                '저장 $pendingCount',
+                tone: AppButtonTone.neutral,
+                onPressed: saving ? null : onSave,
+              ),
+            ),
+            const SizedBox(width: AppSpacing.sm),
+          ],
           Expanded(
             child: SizedBox(
               // 7슬롯 주 버튼과 같은 52px — 시트마다 버튼 높이가 다르면
               // 같은 동작인데 다른 화면처럼 보인다.
               height: 52,
               child: !isLast
+                  // 화살표는 글자 **뒤** — AppActionButton 의 icon 은 앞에 붙는다
                   ? ElevatedButton(
                       onPressed: onNext,
                       child: Row(
@@ -872,14 +859,11 @@ class _Footer extends StatelessWidget {
                         ],
                       ),
                     )
-                  : ElevatedButton.icon(
+                  : AppActionButton(
+                      pendingCount > 0 ? '$pendingCount마리 저장' : '닫기',
+                      icon: pendingCount > 0 ? Icons.check : null,
+                      loading: saving,
                       onPressed: saving ? null : onSave,
-                      icon: Icon(pendingCount > 0 ? Icons.check : Icons.close,
-                          size: AppIconSize.sm),
-                      label: Text(
-                          pendingCount > 0 ? '$pendingCount마리 저장' : '닫기',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
                     ),
             ),
           ),
@@ -889,25 +873,31 @@ class _Footer extends StatelessWidget {
   }
 }
 
-class _FooterBtn extends StatelessWidget {
-  final String label;
+class _PrevBtn extends StatelessWidget {
   final VoidCallback? onTap;
-  const _FooterBtn({required this.label, this.onTap});
+  const _PrevBtn({this.onTap});
 
   @override
   Widget build(BuildContext context) {
-    // ⚠️ 앱 테마의 `minimumSize: Size.fromHeight(52)` 는 **minWidth 가 무한**이다
-    // (`Size.fromHeight` 의 width 는 double.infinity). 그래서 테마를 그대로 쓰는
-    // 버튼은 **폭이 유한한 자리에만** 놓을 수 있다 — `Row` 의 비(非)flex 자식처럼
-    // 폭 제약이 무한한 자리에 두면 `BoxConstraints forces an infinite width` 로
-    // 시트가 통째로 안 뜬다. 여기서는 minWidth 를 유한값으로 덮어쓴다.
-    return OutlinedButton(
-      onPressed: onTap,
-      style: OutlinedButton.styleFrom(
-        minimumSize: const Size(76, 52),
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.lg),
+    // ⚠️ 앱 테마의 `minimumSize: Size.fromHeight(52)` 는 **minWidth 가 무한**이다.
+    // `Row` 의 비(非)flex 자식에 그대로 두면 `BoxConstraints forces an infinite width`
+    // 로 시트가 통째로 안 뜬다 — 크기를 직접 정한다.
+    return Semantics(
+      label: '이전 개체',
+      child: OutlinedButton(
+        onPressed: onTap,
+        style: OutlinedButton.styleFrom(
+          minimumSize: const Size(52, 52),
+          fixedSize: const Size(52, 52),
+          padding: EdgeInsets.zero,
+        ),
+        // 왼쪽 화살표 아이콘이 따로 없어 오른쪽 것을 뒤집는다
+        child: Transform.flip(
+          flipX: true,
+          child: const AppIcon(AppIcons.chevronRight,
+              size: AppIconSize.sm, color: AppColors.ink2),
+        ),
       ),
-      child: Text(label),
     );
   }
 }
