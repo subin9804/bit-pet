@@ -43,4 +43,19 @@ void main() {
       }
     });
   });
+
+  testWidgets('FAB 시트 — 모두/개체별 입력 고르기', (t) async {
+    await shot(t, 'fab_choose_mode', _sheet, overrides: overrides, before: (t) async {
+      Future<void> settle() async {
+        for (var i = 0; i < 6; i++) { await t.pump(const Duration(milliseconds: 100)); }
+      }
+      await t.tap(find.text('급여'));
+      await settle();
+      await t.tap(find.text('루나').first);
+      await t.tap(find.text('모찌').first);
+      await settle();
+      await t.tap(find.textContaining('적용').last);
+      await settle();
+    });
+  });
 }

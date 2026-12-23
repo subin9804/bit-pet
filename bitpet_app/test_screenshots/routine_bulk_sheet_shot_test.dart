@@ -7,7 +7,7 @@ import 'package:bitpet_app/features/routine/data/routine_repository.dart';
 import 'package:bitpet_app/features/routine/presentation/bulk_confirm_sheet.dart';
 import 'harness.dart';
 
-/// '모두 완료' 일괄 자동 입력 — 개체마다 자기 직전 급여 (2026-12-16).
+/// '모두 완료' 시트 — 급여 칸(공통 편집기)과 대상 개체 칩.
 const _routine = TodayRoutine(
   id: 3, title: '저녁 급여', routineType: RoutineType.FEEDING,
   alarmTime: '19:00', isAlarmEnabled: false, totalPetCount: 3, completedPetCount: 0,
@@ -35,8 +35,8 @@ class _FakeRepo extends RoutineRepository {
 }
 
 void main() {
-  testWidgets('일괄 자동 입력 — 개체별', (t) async {
-    await shot(t, 'routine_bulk_autofill',
+  testWidgets('급여 칸 — 공통 편집기', (t) async {
+    await shot(t, 'routine_bulk_feed',
         const Scaffold(body: Align(alignment: Alignment.bottomCenter,
             child: BulkConfirmSheet(routine: _routine))),
         overrides: [routineRepositoryProvider.overrideWithValue(_FakeRepo())],
@@ -44,7 +44,6 @@ void main() {
       await t.pump(const Duration(milliseconds: 100));
       await t.tap(find.text('급여 내용'));
       await t.pump(const Duration(milliseconds: 100));
-      await t.tap(find.text('마리마다 직전 급여 불러오기'));
       for (var i = 0; i < 5; i++) { await t.pump(const Duration(milliseconds: 100)); }
     });
   });

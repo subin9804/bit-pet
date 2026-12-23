@@ -31,14 +31,9 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
   bool _feedOpen = false;
   bool _memoOpen = false;
 
-  // 급여 '일괄 자동 입력' — **개체마다 자기 직전 급여**로 채운다 (2026-12-16 사용자 지적:
-  // 루틴 전체의 마지막 한 건이 모든 개체에 똑같이 들어갔다). 직전 급여가 있는 개체가
-  // 하나도 없으면 버튼을 안 띄운다.
-  Map<int, List<FeedFormData>> _lastFeedByPet = const {};
-
-  // 자동 입력을 누른 뒤의 개체별 급여. null 이면 아래 편집기의 공통 항목을 모두에게 넣는다.
-  // 편집기에서 직접 고치면 공통 모드로 돌아간다.
-  Map<int, List<FeedFormData>>? _perPetFeed;
+  // 급여는 모두에게 같은 내용이 들어간다. 개체별 '직전 급여 불러오기'는 2026-12-23 뺐다 —
+  // 이 루틴으로 먹이를 적어 완료한 기록만 찾아서, FAB 로 적어 온 사람에겐 버튼이 한 번도 안 떴다.
+  // 개체마다 다르게 주려면 개체별 완료 시트의 '최근 급여' 칩을 쓴다.
 
   // WEIGHT 루틴 — 개체별 체중 입력 (petId → controller)
   final Map<int, TextEditingController> _weightCtrls = {};
@@ -51,34 +46,6 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
 
   double? _weightGFor(int petId) =>
       double.tryParse(_weightCtrlFor(petId).text.trim());
-
-  @override
-  void initState() {
-    super.initState();
-    if (_isFeed) _loadLastFeed();
-  }
-
-  Future<void> _loadLastFeed() async {
-    try {
-      final logs =
-          await ref.read(routineRepositoryProvider).getLogs(widget.routine.id);
-      final byPet = <int, List<FeedFormData>>{};
-      for (final s in widget.routine.petStatuses) {
-        final items = lastFeedItems(logs, petId: s.petId);
-        if (items != null) byPet[s.petId] = items;
-      }
-      if (mounted && byPet.isNotEmpty) setState(() => _lastFeedByPet = byPet);
-    } catch (_) {} // 못 불러오면 버튼만 안 뜬다 — 완료 자체는 막지 않는다
-  }
-
-  void _autoFill() {
-    setState(() {
-      _perPetFeed = _lastFeedByPet;
-      _feedItems = const [];
-      _feedOpen = true;
-    });
-    showToast(context, '직전 기록으로 자동입력 되었습니다', type: ToastType.success);
-  }
 
   @override
   void dispose() {
@@ -122,11 +89,7 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
         pet: RoutineCompleteIndividualRequest(
           petId:     pet.petId,
           status:    RoutineLogStatus.COMPLETED,
-          feedItems: !_isFeed
-              ? const []
-              : _perPetFeed != null
-                  ? (_perPetFeed![pet.petId] ?? const [])
-                  : _feedItems,
+          feedItems: _isFeed ? _feedItems : const [],
           weightG:   _isWeight ? _weightGFor(pet.petId) : null,
           memo:      memo,
         ),
@@ -269,28 +232,11 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  // 불러오면 편집기를 감춘다 (2026-12-22) — 마리마다 채웠는데 공통 입력 폼이 또 있으면
-                  // 뭘 더 적어야 하나 헷갈린다. '직접 입력'로 되돌리면 다시 나온다
-                  if (_perPetFeed != null)
-                    _PerPetFeedList(
-                      pets: pets.where((s) => !s.isCompleted).toList(),
-                      feeds: _perPetFeed!,
-                      onReset: () => setState(() => _perPetFeed = null),
-                    )
-                  else ...[
-                  if (_lastFeedByPet.isNotEmpty)
-                    FeedAutoFillButton(
-                        label: '마리마다 직전 급여 불러오기', onTap: _autoFill),
                   FeedItemsEditor(
                     items: _feedItems,
                     bandColor: _accent,
-                    // 직접 고치면 개체별 자동 입력을 버리고 모두에게 같은 내용을 넣는다
-                    onChanged: (items) => setState(() {
-                      _feedItems = items;
-                      if (items.isNotEmpty) _perPetFeed = null;
-                    }),
+                    onChanged: (items) => setState(() => _feedItems = items),
                   ),
-                  ],
                 ],
               ),
             ),
@@ -311,46 +257,6 @@ class _BulkConfirmSheetState extends ConsumerState<BulkConfirmSheet> {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// 자동 입력 결과 한 줄. 개체별 목록은 2026-12-22 걷어냈다 — 마릿수만큼 길어지고, 고칠 수도
-/// 없는 걸 미리 보여줄 이유가 없다(저장한 뒤 기록에서 보면 된다).
-class _PerPetFeedList extends StatelessWidget {
-  final List<TodayPetStatus> pets;
-  final Map<int, List<FeedFormData>> feeds;
-  final VoidCallback onReset;
-  const _PerPetFeedList(
-      {required this.pets, required this.feeds, required this.onReset});
-
-  @override
-  Widget build(BuildContext context) {
-    final filled = pets.where((p) => feeds[p.petId] != null).length;
-    final empty = pets.length - filled;
-    return Row(
-      children: [
-        const Icon(Icons.check_circle, size: 16, color: AppColors.brandAction),
-        const SizedBox(width: 6),
-        Expanded(
-          child: Text(
-            empty == 0
-                ? '$filled마리 직전 급여로 채움'
-                : '$filled마리 채움 · $empty마리 기록 없음',
-            style: AppTextStyles.sub.copyWith(fontWeight: FontWeight.w600),
-          ),
-        ),
-        TextButton(
-          onPressed: onReset,
-          style: TextButton.styleFrom(
-            foregroundColor: AppColors.brandAction,
-            textStyle: const TextStyle(
-                fontFamily: AppTextStyles.fontFamily,
-                fontSize: 13, fontWeight: FontWeight.w700),
-          ),
-          child: const Text('직접 입력'),
-        ),
-      ],
     );
   }
 }

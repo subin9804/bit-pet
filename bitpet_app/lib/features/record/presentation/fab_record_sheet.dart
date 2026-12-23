@@ -915,7 +915,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
               children: [
                 _ChoiceCard(
                   icon: Icons.grid_view_outlined,
-                  title: '일괄 입력',
+                  title: '모두 입력',
                   desc: '모두 같은 내용으로 한 번에',
                   recommended: true,
                   selected: _feedMode == _FeedMode.bulk,
@@ -924,7 +924,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
                 const SizedBox(height: 8),
                 _ChoiceCard(
                   icon: Icons.view_list_outlined,
-                  title: '개별 입력',
+                  title: '개체별 입력',
                   desc: _perPetDesc(isFeed),
                   selected: _feedMode == _FeedMode.perPet,
                   onTap: () => setState(() => _feedMode = _FeedMode.perPet),
