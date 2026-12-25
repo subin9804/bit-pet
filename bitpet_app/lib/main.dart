@@ -12,6 +12,7 @@ import 'core/push/push_service.dart';
 import 'core/router/app_router.dart';
 import 'core/theme/app_theme.dart';
 import 'core/update/force_update.dart';
+import 'core/widgets/tap_to_unfocus.dart';
 import 'firebase_options.dart';
 
 void main() async {
@@ -52,9 +53,10 @@ class TailogApp extends ConsumerWidget {
       darkTheme: AppTheme.dark,
       themeMode: ThemeMode.light,
       routerConfig: router,
-      // 최소 버전 미만이면 라우터 화면 대신 업데이트 안내만 보인다 (core/update)
-      builder: (context, child) =>
-          ForceUpdateGate(child: child ?? const SizedBox.shrink()),
+      // 최소 버전 미만이면 라우터 화면 대신 업데이트 안내만 보인다 (core/update).
+      // 빈 곳을 누르면 입력 포커스가 풀린다 (core/widgets/tap_to_unfocus.dart)
+      builder: (context, child) => TapToUnfocus(
+          child: ForceUpdateGate(child: child ?? const SizedBox.shrink())),
       debugShowCheckedModeBanner: false,
       // 기기 언어가 한국어면 한국어, 영어면 영어. 둘 다 아니면 첫 항목(한국어)으로 떨어진다 —
       // 앱 본문 문구가 전부 한국어라 모달만 제3언어로 뜨는 것보다 낫다.

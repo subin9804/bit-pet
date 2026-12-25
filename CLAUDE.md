@@ -432,6 +432,7 @@ features/
 - 목록 알림 점은 `unreadNotificationCountProvider > 0` 일 때만(전엔 항상 떠 있었다). 검색창은 `AppSearchField(autofocus)`
 - 눌리는 주 행동(글쓰기 FAB·등록·댓글 보내기)·포커스 밑줄은 `brandAction`. ⛔ `AppColors.primary` 는 먹색이다
 - **메모 입력칸은 전부 `core/widgets/app_memo_field.dart`** (2026-11-13) — 3줄에서 6줄까지 늘어나는 박스, 14px, 포커스 테두리 brandAction. ⛔ 화면마다 TextField 로 다시 그리지 말 것 (개체 폼 메모만 6~10줄)
+- **빈 곳을 누르면 입력 포커스가 풀린다 — 앱 전체** (2026-12-25, `core/widgets/tap_to_unfocus.dart` 를 `MaterialApp.builder` 에서 한 번 감쌈). 버튼·다른 입력칸·스크롤은 영향 없음, 바텀시트·다이얼로그도 적용. ⛔ 화면마다 `GestureDetector(onTap: unfocus)` 를 또 달지 말 것
 - 게시판 고르기는 `AppChip`, 오류·빈 상태는 `EmptyState`, 알림은 `showToast`(SnackBar 금지), 작성자 아바타는 bgAlt + person 로 통일
 - `pale*` 별칭 대신 실토큰(`ink2/ink3/line/bgAlt/bg`)
 
