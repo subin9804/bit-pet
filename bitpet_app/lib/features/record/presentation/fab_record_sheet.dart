@@ -487,7 +487,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
           if (_typeId == 'note' && noteContent.isEmpty) {
             throw '메모 내용을 입력하거나 분류를 골라 주세요';
           }
-          await _writeSimple(repo, pet, now, _simpleMemo([pet]), noteContent);
+          await _writeSimple(repo, pet, now, _simpleMemo(), noteContent);
           _simpleSaved.add(pet.id);
           _simpleDrafts.remove(pet.id);
         }
@@ -1366,7 +1366,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
   ///
   /// **내용(메모)은 어떤 종류에서도 저장을 막지 않는다.** 바쁠 때 한 손으로
   /// 남기는 기록이라, 적을 말이 없으면 비워 두고 저장할 수 있어야 한다 —
-  /// 비어 있으면 기록 종류 이름이 들어간다([_autoMemo]).
+  /// 비어 있으면 메모 없이 저장된다([_simpleMemo]).
   ///
   /// 그래서 여기 남은 조건은 **기록 그 자체인 값**뿐이다:
   /// 체중 없는 체중 기록, 개수 없는 산란 기록은 데이터가 아니고 서버도 받지
@@ -1387,20 +1387,6 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
     };
   }
 
-  /// 내용을 비워둔 기록에 대신 넣을 글. 기록 종류 이름이다.
-  ///
-  /// 목록·캘린더·타임라인은 내용 한 줄로 기록을 보여주는데, 비워 두면 그 줄이
-  /// 빈칸으로 남아 "뭔가 잘못 저장됐다"처럼 보인다. '급여'·'청소'처럼
-  /// 종류 이름이라도 들어가 있으면 한 줄이 제 몫을 한다.
-  ///
-  /// ⛔ **메모 기록(`note`)에는 쓰지 말 것.** 거기선 이 글이 부가 설명이 아니라
-  /// **기록 본문 자체**라, 내용이 '메모'인 메모가 저장된다 (2026-10-15).
-  String _autoMemo(List<Pet> pets) {
-    final rt = _recordTypes.firstWhere((r) => r.id == _typeId,
-        orElse: () => _recordTypes.first);
-    return _typeLabel(rt, pets);
-  }
-
   Future<void> _saveSimple(List<Pet> pets) async {
     if (pets.isEmpty) {
       showToast(context, '개체 정보를 불러오는 중이에요', type: ToastType.warning);
@@ -1419,7 +1405,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
     try {
       final repo = ref.read(recordRepositoryProvider);
       final now  = _recordAt;
-      final memo = _simpleMemo(pets);
+      final memo = _simpleMemo();
       // 개별 입력에서 이미 저장한 개체는 건너뛴다 — 개별로 몇 마리 적다가
       // 뒤로 가서 일괄로 바꾸면 그 개체만 두 벌이 된다
       final targets = pets.where((p) => !_simpleSaved.contains(p.id)).toList();
@@ -1440,15 +1426,15 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
     }
   }
 
-  /// 내용을 안 적었으면 기록 종류 이름으로 채운다 ([_autoMemo]).
+  /// 값 옆에 붙는 부가 한 줄. 비었으면 **null** — 아무것도 남기지 않는다.
   ///
-  /// ⛔ **메모 기록은 예외다.** 메모는 사용자가 쓴 글이 **곧 기록 본문**이라,
-  /// 비었을 때 '메모'라는 종류 이름을 넣으면 내용이 '메모'인 기록이 생긴다
-  /// (2026-10-15 사용자 지적). 다른 종류에서 memo 는 값 옆의 **부가 한 줄**
-  /// 이라 종류 이름으로 채워도 기록 자체는 체중·개수가 들고 있다.
-  String _simpleMemo(List<Pet> pets) {
+  /// ⛔ 비었을 때 기록 종류 이름('몸무게'·'청소')으로 채우지 말 것 (2026-12-26 사용자 지적).
+  /// 전엔 그렇게 채워서 메모 칸에 '몸무게'가 저장됐다. 목록 한 줄은 서버가 값
+  /// (`85g`·'전체 청소')으로 따로 만들어 주므로 메모가 비어도 빈칸이 되지 않는다.
+  /// 메모 기록(`note`)은 [_noteContent] 가 본문을 따로 만든다.
+  String? _simpleMemo() {
     final typed = _simpleMemoCtrl.text.trim();
-    return (typed.isEmpty && _typeId != 'note') ? _autoMemo(pets) : typed;
+    return typed.isEmpty ? null : typed;
   }
 
   /// 메모 기록의 본문. 내용이 비면 고른 분류 이름이 본문이 된다. 분류도 안
@@ -1466,7 +1452,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
 
   /// 지금 폼 칸의 값으로 개체 하나의 기록을 서버에 쓴다. 일괄·개별 둘 다 이걸 쓴다.
   Future<void> _writeSimple(RecordRepository repo, Pet pet, DateTime now,
-      String memo, String noteContent) async {
+      String? memo, String noteContent) async {
         switch (_typeId) {
           case 'scale':
             final w = double.parse(_weightCtrl.text.trim());
@@ -1529,7 +1515,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
               // 미정이면 키 자체를 빼야 한다. null 을 실어 보내면 서버가 '아직
               // 모름'과 '실패'를 구분하지 못한다.
               if (_mateSuccess != null) 'isSuccessful': _mateSuccess,
-              'memo': memo,
+              'memo': ?memo,
             };
             await repo.addMating(pet.id, matingData);
             // 같은 기록이 상대 개체에도 걸린다 — 그쪽 화면도 새로 불러오게 한다
@@ -1552,7 +1538,7 @@ class _FabRecordSheetState extends ConsumerState<FabRecordSheet> {
               if (matingId != null) 'matingId': matingId,
               if (fertile != null && fertile > 0) 'eggCountFertile': fertile,
               'laidAt': now.toUtc().toIso8601String(),
-              'memo': memo,
+              'memo': ?memo,
             };
             await repo.addLaying(pet.id, layData);
         }

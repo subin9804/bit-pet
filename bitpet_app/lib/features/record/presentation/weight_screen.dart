@@ -7,6 +7,7 @@ import '../../../core/theme/app_text_styles.dart';
 import '../../../core/theme/pale_palette.dart';
 import '../../../core/utils/weight_format.dart';
 import '../../../core/widgets/app_buttons.dart';
+import '../../../core/widgets/app_memo_field.dart';
 import '../../../core/widgets/confirm_modal.dart';
 import '../../../core/widgets/skeleton_loader.dart';
 import '../../../core/widgets/toast_message.dart';
@@ -29,12 +30,14 @@ class WeightScreen extends ConsumerStatefulWidget {
 class _WeightScreenState extends ConsumerState<WeightScreen> {
   String _range = '3M'; // 1M / 3M / 6M / ALL
   final _entryCtrl = TextEditingController();
+  final _memoCtrl = TextEditingController();
   bool _saving = false;
   DateTime _entryDate = DateTime.now();
 
   @override
   void dispose() {
     _entryCtrl.dispose();
+    _memoCtrl.dispose();
     super.dispose();
   }
 
@@ -80,6 +83,7 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
                   range:      _range,
                   onRange:    (r) => setState(() => _range = r),
                   entryCtrl:  _entryCtrl,
+                  memoCtrl:   _memoCtrl,
                   entryDate:  _entryDate,
                   onPickDate: _pickDate,
                   saving:     _saving,
@@ -104,11 +108,13 @@ class _WeightScreenState extends ConsumerState<WeightScreen> {
     try {
       await ref
           .read(recordRepositoryProvider)
-          .addWeight(widget.petId, w, _entryDate, null);
+          .addWeight(widget.petId, w, _entryDate,
+              _memoCtrl.text.trim().isEmpty ? null : _memoCtrl.text.trim());
       invalidatePetRecords(ref, widget.petId);
       if (mounted) {
         showToast(context, '체중이 기록되었습니다.', type: ToastType.success);
         _entryCtrl.clear();
+        _memoCtrl.clear();
         setState(() => _entryDate = DateTime.now());
       }
     } catch (e) {
@@ -189,6 +195,7 @@ class _WeightBody extends StatelessWidget {
   final String range;
   final ValueChanged<String> onRange;
   final TextEditingController entryCtrl;
+  final TextEditingController memoCtrl;
   final DateTime entryDate;
   final VoidCallback onPickDate;
   final bool saving;
@@ -201,6 +208,7 @@ class _WeightBody extends StatelessWidget {
     required this.range,
     required this.onRange,
     required this.entryCtrl,
+    required this.memoCtrl,
     required this.entryDate,
     required this.onPickDate,
     required this.saving,
@@ -431,33 +439,17 @@ class _WeightBody extends StatelessWidget {
                         ),
                       ],
                     ),
-                    const SizedBox(width: 8),
-                    // 저장 버튼
-                    GestureDetector(
-                      onTap: saving ? null : () => onSave(records),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 16, vertical: 12),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary,
-                          borderRadius: AppRadius.brLg,
-                        ),
-                        child: saving
-                            ? const SizedBox(
-                                width: 18, height: 18,
-                                child: CircularProgressIndicator(
-                                    strokeWidth: 2, color: Colors.white))
-                            : Row(children: [
-                                const Icon(Icons.check, color: Colors.white, size: 16),
-                                const SizedBox(width: 4),
-                                Text('저장',
-                                    style: TextStyle(
-                                        fontSize: 13, fontWeight: FontWeight.w700,
-                                        color: AppColors.paleBg)),
-                              ]),
-                      ),
-                    ),
                   ],
+                ),
+                const SizedBox(height: 16),
+                // FAB 몸무게 폼과 같은 칸 (2026-12-26 — 여기만 메모가 없었다)
+                AppMemoField(controller: memoCtrl, hintText: '특이사항 (선택)'),
+                const SizedBox(height: 12),
+                AppActionButton(
+                  '저장',
+                  icon: Icons.check,
+                  loading: saving,
+                  onPressed: saving ? null : () => onSave(records),
                 ),
               ],
             ),
@@ -515,7 +507,10 @@ class _WeightBody extends StatelessWidget {
                                 color: AppColors.paleLineSoft))
                             : null,
                       ),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                      Row(
                         children: [
                           Container(
                             width: 8, height: 8,
@@ -566,6 +561,15 @@ class _WeightBody extends StatelessWidget {
                                   size: 16, color: AppColors.paleInk3),
                             ),
                           ),
+                        ],
+                      ),
+                      if ((r.memo ?? '').trim().isNotEmpty)
+                        Padding(
+                          padding: const EdgeInsets.only(left: 20, right: 44, top: 4),
+                          child: Text(r.memo!.trim(),
+                              style: const TextStyle(
+                                  fontSize: 12, color: AppColors.ink2, height: 1.4)),
+                        ),
                         ],
                       ),
                     );
